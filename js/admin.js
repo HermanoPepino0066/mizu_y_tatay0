@@ -4,20 +4,26 @@
 const TIPOS = {
   post: { nombre: 'Publicaciones', borrador: true, campos: [
     ['titulo', 'Título', 'texto'], ['texto', 'Texto', 'largo'], ['fecha', 'Fecha', 'fecha'],
-    ['autor', 'Firma', 'opciones', [['mizu', 'Mizu'], ['tatay', 'Tatay'], ['ambas', 'Las dos']]],
-    ['categoria', 'Categoría', 'texto'], ['imagen', 'Imagen', 'imagen']] },
+    ['autor', 'Firma', 'opciones', () => [['mizu', DATOS.perfiles.mizu.nombre], ['tatay', DATOS.perfiles.tatay.nombre], ['ambas', 'Las dos']]],
+    ['categoria', 'Categoría (elige o escribe una nueva)', 'sugerencias', () => DATOS.categorias.post], ['imagen', 'Imagen', 'imagen']] },
   foto: { nombre: 'Galería', campos: [['img', 'Foto', 'imagen'], ['nombre', 'Título', 'texto'], ['album', 'Álbum', 'texto'], ['descripcion', 'Descripción', 'largo']] },
   favorito: { nombre: 'Favoritos', campos: [['nombre', 'Nombre', 'texto'],
-    ['categoria', 'Categoría', 'opciones', ['Personajes', 'Anime', 'Videojuegos', 'Películas', 'Artistas'].map(x => [x, x])]] },
+    ['categoria', 'Categoría', 'opciones', () => DATOS.categorias.favorito.map(x => [x, x])]] },
   cancion: { nombre: 'Música', campos: [['nombre', 'Canción', 'texto'], ['url', 'Archivo MP3', 'audio']] },
   sticker: { nombre: 'Stickers', campos: [['nombre', 'Nombre', 'texto'], ['img', 'Imagen o GIF', 'imagen']] },
   enlace: { nombre: 'Enlaces', campos: [['nombre', 'Nombre', 'texto'], ['url', 'Dirección (https://…)', 'texto']] }
 };
-const PERFIL = [['avatar', 'Avatar', 'imagen'], ['bio', 'Descripción', 'largo'], ['gustos', 'Gustos (uno por línea)', 'lineas'],
+const PERFIL = [['apodo', 'Nombre que se muestra', 'texto'], ['avatar', 'Avatar', 'imagen'], ['bio', 'Descripción', 'largo'], ['gustos', 'Gustos (uno por línea)', 'lineas'],
   ['edad', 'Edad', 'texto'], ['signo', 'Signo', 'texto'], ['animo', 'Mood', 'texto'], ['firma', 'Firma', 'texto']];
 const AJUSTES = [['banner', 'Banner', 'imagen'], ['fondo', 'Fondo del sitio', 'imagen'], ['fondoEscritorio', 'Fondo del escritorio', 'imagen'],
   ['saludos', 'Saludos (uno por línea)', 'lineas'], ['novedades', 'Novedades (una por línea)', 'lineas'], ['pendientes', 'Lista To do (una por línea)', 'lineas'],
-  ['amistad', 'Nuestra amistad', 'largo'], ['ocultas', 'Ocultar secciones', 'marcas', ['blog', 'about', 'gallery', 'favourites', 'guestbook', 'music', 'extras']]];
+  ['amistad', 'Nuestra amistad', 'largo']];
+const TEXTOS = [['titulo', 'Título grande (una línea por renglón)', 'lineas'], ['kana', 'Frase sobre el título', 'texto'], ['barra', 'Nombre en la barra de la ventana', 'texto'],
+  ['bienvenida', 'Texto de bienvenida', 'largo'], ['blinkies', 'Blinkies (uno por línea)', 'lineas'], ['botones', 'Botoncitos del pie (uno por línea)', 'lineas'],
+  ['pie', 'Firma del pie', 'texto'], ['mascota', 'Nombre de la mascota', 'texto'], ['suertes', 'Frases de la galleta (una por línea)', 'lineas']];
+const CATEGORIAS = [['post', 'Categorías de publicaciones (una por línea)', 'lineas'], ['favorito', 'Categorías de favoritos (una por línea)', 'lineas']];
+const COLORES_SITIO = [['rosa', 'Rosa', '#ffc4dc'], ['rosa-f', 'Rosa fuerte', '#e8649c'], ['cielo', 'Celeste', '#c5e8ff'], ['menta', 'Menta', '#d3f3df'],
+  ['mantequilla', 'Amarillo', '#fff3bd'], ['lavanda', 'Lavanda', '#e2d8ff'], ['crema', 'Crema', '#fffdf4'], ['tinta', 'Letras', '#5c4268']];
 
 const hoyLocal = () => new Date().toLocaleDateString('en-CA');
 const nodo = (etiqueta, props = {}, ...hijos) => { const n = Object.assign(document.createElement(etiqueta), props); n.append(...hijos); return n; };
@@ -35,13 +41,10 @@ async function reducir(archivo) {
 
 function formulario(campos, datos, alGuardar, botones) {
   const form = nodo('form'), leer = {};
-  for (const [clave, titulo, tipo, opciones] of campos) {
+  for (const [clave, titulo, tipo, extra] of campos) {
     const valor = datos[clave];
-    if (tipo === 'marcas') {
-      const marcas = opciones.map(o => nodo('input', { type: 'checkbox', value: o, checked: (valor || []).includes(o) }));
-      form.append(nodo('fieldset', {}, nodo('legend', {}, titulo), ...marcas.map(m => nodo('label', { className: 'marca' }, m, m.value))));
-      leer[clave] = () => marcas.filter(m => m.checked).map(m => m.value);
-    } else if (tipo === 'imagen' || tipo === 'audio') {
+    const opciones = typeof extra === 'function' ? extra() : extra;
+    if (tipo === 'imagen' || tipo === 'audio') {
       let url = valor || '';
       const vista = nodo('span');
       const pintar = () => vista.replaceChildren(...(!url ? [] : [tipo === 'imagen' ? nodo('img', { src: url, className: 'vista', alt: '' }) : 'Archivo cargado ✓ ', boton('Quitar', () => { url = ''; entrada.value = ''; pintar(); })]));
@@ -51,8 +54,12 @@ function formulario(campos, datos, alGuardar, botones) {
       leer[clave] = async () => entrada.files[0] ? (url = await API.subir(await reducir(entrada.files[0]))) : url;
     } else {
       const c = tipo === 'largo' || tipo === 'lineas' ? nodo('textarea', { rows: 4 })
-        : tipo === 'opciones' ? nodo('select', {}, ...opciones.map(([v, t]) => nodo('option', { value: v }, t)))
-        : nodo('input', { type: tipo === 'fecha' ? 'date' : 'text' });
+        : tipo === 'opciones' ? nodo('select', {}, ...(valor && !opciones.some(([v]) => v === valor) ? [[valor, valor], ...opciones] : opciones).map(([v, t]) => nodo('option', { value: v }, t)))
+        : nodo('input', { type: { fecha: 'date', color: 'color' }[tipo] || 'text' });
+      if (tipo === 'sugerencias') {
+        c.setAttribute('list', 'lista-' + clave);
+        form.append(nodo('datalist', { id: 'lista-' + clave }, ...opciones.map(o => nodo('option', { value: o }))));
+      }
       c.name = clave;
       if (valor !== undefined) c.value = Array.isArray(valor) ? valor.join('\n') : valor;
       else if (tipo === 'fecha') c.value = hoyLocal();
@@ -94,6 +101,23 @@ async function borrarArchivos(datos) {
   }
 }
 
+// Guarda y borra del almacenamiento las imágenes o canciones que se quitaron o cambiaron
+async function guardarYLimpiar(fila, cambios) {
+  const nueva = await guardar(fila, cambios);
+  const usados = Object.values(cambios.datos || {});
+  await borrarArchivos(Object.fromEntries(Object.entries(fila.datos || {}).filter(([, v]) => !usados.includes(v))));
+  return nueva;
+}
+
+// Cambia una fila fija (secciones, quitados...) partiendo siempre de su versión más reciente
+async function ajustar(id, nombre, cambio) {
+  const fila = (await API.filas('contenido', `select=*&id=eq.${id}`))[0] || { id, tipo: id, datos: {} };
+  const datos = structuredClone(fila.datos);
+  cambio(datos);
+  await guardar(fila, { datos: { ...datos, nombre }, publicado: true });
+  await refrescar();
+}
+
 // Refresca la web pública después de un cambio
 async function refrescar() { await cargar(); pintarMarco(); }
 
@@ -126,7 +150,7 @@ function crearPanel() {
 
   function abrir(pestana = 'post') {
     const contenido = nodo('div');
-    const menu = [...Object.entries(TIPOS).map(([id, t]) => [id, t.nombre]), ['perfiles', 'Perfiles'], ['ajustes', 'Personalizar'],
+    const menu = [...Object.entries(TIPOS).map(([id, t]) => [id, t.nombre]), ['perfiles', 'Perfiles'], ['secciones', 'Secciones'], ['textos', 'Textos'], ['categorias', 'Categorías'], ['ajustes', 'Personalizar'], ['colores', 'Colores'],
       ['mensajes', 'Mensajes'], ['historial', 'Historial'], ['respaldo', 'Respaldo']];
     const barra = nodo('div', { className: 'fila' }, ...menu.map(([id, n]) => {
       const b = boton(n, () => abrir(id));
@@ -136,7 +160,7 @@ function crearPanel() {
     panel.replaceChildren(marco('Admin Panel',
       nodo('p', {}, 'Conectada como ', nodo('b', {}, API.sesion.nombre), ' ', boton('Cerrar sesión', async () => { await API.salir(); entrar(); })),
       barra, contenido));
-    const vista = TIPOS[pestana] ? () => listado(contenido, pestana) : { perfiles, ajustes, mensajes, historial, respaldo }[pestana].bind(null, contenido);
+    const vista = TIPOS[pestana] ? () => listado(contenido, pestana) : { perfiles, secciones, textos, categorias, ajustes, colores, mensajes, historial, respaldo }[pestana].bind(null, contenido);
     contenido.textContent = 'Cargando…';
     vista().catch(e => { contenido.textContent = e.message; if (!API.sesion) entrar(); });
   }
@@ -150,13 +174,17 @@ function crearPanel() {
       donde.replaceChildren(boton('← Volver', () => abrir(tipo)), formulario(t.campos, nueva.datos, async (datos, publicado) => {
         if (tipo === 'post' && !datos.titulo) throw new Error('Falta el título.');
         if (tipo === 'foto' && !datos.img) throw new Error('Falta elegir la foto.');
-        await guardar(nueva, { datos, publicado });
+        await guardarYLimpiar(nueva, { datos, publicado });
         await refrescar(); abrir(tipo);
       }, botones));
     };
     donde.replaceChildren(boton('+ Nuevo', () => editar()), ...filas.map(f => nodo('div', { className: 'item' },
-      nodo('span', {}, `${f.datos.titulo || f.datos.nombre || 'Sin título'}${f.publicado ? '' : ' (borrador)'}`),
+      nodo('span', {}, `${f.datos.titulo || f.datos.nombre || 'Sin título'}${f.publicado ? '' : tipo === 'post' ? ' (borrador)' : ' (quitado)'}`),
       boton('Editar', () => editar(f)),
+      boton(f.publicado ? 'Quitar de la página' : tipo === 'post' ? 'Publicar' : 'Poner de nuevo', async () => {
+        try { await API.cambiar('contenido', `id=eq.${encodeURIComponent(f.id)}`, { publicado: !f.publicado }); await refrescar(); abrir(tipo); }
+        catch (e) { avisar('Ups', 'No se pudo cambiar. Inténtalo otra vez.'); }
+      }),
       boton('Eliminar', async () => {
         if (!await confirmar('¿Eliminar? No se puede deshacer.')) return;
         await API.borrar('contenido', `id=eq.${encodeURIComponent(f.id)}`);
@@ -164,28 +192,97 @@ function crearPanel() {
         await refrescar(); abrir(tipo);
       }, 'peligro'))));
     if (!filas.length) donde.append(nodo('p', {}, 'Todavía no hay nada aquí.'));
+    if (tipo === 'cancion') await incluidos(donde, tipo, 'canciones', 'Melodías que ya venían');
+    if (tipo === 'enlace') await incluidos(donde, tipo, 'enlaces', 'Enlaces que ya venían');
   }
 
-  async function unico(donde, id, tipo, campos, titulo) {
+  // Lo que viene de fábrica también se puede quitar y volver a poner
+  async function incluidos(donde, tipo, clave, encabezado) {
+    const fila = (await API.filas('contenido', 'select=*&id=eq.quitados'))[0];
+    donde.append(nodo('h3', {}, encabezado), ...EJEMPLO[clave].map(x => {
+      const fuera = fila?.datos[clave]?.includes(x.nombre);
+      return interruptor(x.nombre, fuera, () => ajustar('quitados', 'Contenido quitado', d => {
+        d[clave] = (d[clave] || []).filter(n => n !== x.nombre);
+        if (!fuera) d[clave].push(x.nombre);
+      }), () => abrir(tipo));
+    }));
+  }
+  function interruptor(nombre, fuera, accion, despues, ...otros) {
+    return nodo('div', { className: 'item' }, nodo('span', {}, nombre + (fuera ? ' (quitado)' : '')), ...otros,
+      boton(fuera ? 'Poner de nuevo' : 'Quitar', async () => {
+        try { await accion(); despues(); } catch (e) { avisar('Ups', 'No se pudo cambiar. Inténtalo otra vez.'); }
+      }, fuera ? '' : 'peligro'));
+  }
+
+  async function secciones(donde) {
+    const propia = (await API.filas('contenido', 'select=*&id=eq.secciones'))[0]?.datos || {};
+    const antes = (await API.filas('contenido', 'select=*&id=eq.ajustes'))[0]?.datos || {};
+    const ocultas = propia.ocultas || antes.ocultas || [];
+    const fila = (id, base, mapa, lista, actuales, fija) => {
+      const fuera = actuales.includes(id);
+      const campo = nodo('input', { type: 'text', value: propia[mapa]?.[id] || base });
+      campo.setAttribute('aria-label', 'Nombre de ' + base);
+      const renombrar = boton('Guardar nombre', async () => {
+        try {
+          await ajustar('secciones', 'Secciones', d => { d[mapa] = { ...d[mapa], [id]: campo.value.trim() }; });
+          renombrar.textContent = 'Guardado ✓';
+        } catch (e) { renombrar.textContent = 'Error'; }
+      });
+      const n = nodo('div', { className: 'item' }, nodo('span', {}, base + (fuera ? ' (quitada)' : '')), campo, renombrar);
+      if (!fija) n.append(boton(fuera ? 'Poner de nuevo' : 'Quitar', async () => {
+        try {
+          await ajustar('secciones', 'Secciones', d => {
+            d[lista] = (d[lista] || actuales).filter(x => x !== id);
+            if (!fuera) d[lista].push(id);
+          });
+          abrir('secciones');
+        } catch (e) { avisar('Ups', 'No se pudo cambiar. Inténtalo otra vez.'); }
+      }, fuera ? '' : 'peligro'));
+      return n;
+    };
+    donde.replaceChildren(
+      nodo('p', {}, 'Lo que quiten no se borra: pueden ponerlo de nuevo cuando quieran. Home y Admin siempre se quedan.'),
+      nodo('h3', {}, 'Secciones'),
+      ...Object.entries(SECCIONES).filter(([, s]) => !s.oculta).map(([id, s]) => fila(id, s.titulo, 'nombres', 'ocultas', ocultas, id === 'home' || id === 'admin')),
+      nodo('h3', {}, 'Cajas'),
+      ...Object.entries(CAJAS).map(([id, n]) => fila(id, n, 'cajas', 'cajasOcultas', propia.cajasOcultas || [])));
+  }
+
+  async function textos(donde) { donde.replaceChildren(); await unico(donde, 'textos', 'textos', TEXTOS, 'Textos', EJEMPLO.textos); }
+  async function categorias(donde) {
+    donde.replaceChildren(nodo('p', { className: 'nota' }, 'Si quitan una categoría de favoritos, lo que tenga dentro se oculta hasta que la pongan otra vez.'));
+    await unico(donde, 'categorias', 'categorias', CATEGORIAS, 'Categorías', EJEMPLO.categorias);
+  }
+  async function colores(donde) {
+    const fila = (await API.filas('contenido', 'select=*&id=eq.colores'))[0] || { id: 'colores', tipo: 'colores', datos: {} };
+    const inicial = Object.fromEntries(COLORES_SITIO.map(([id, , c]) => [id, fila.datos[id] || c]));
+    donde.replaceChildren(formulario(COLORES_SITIO.map(([id, n]) => [id, n, 'color']), inicial, async (datos, originales) => {
+      await guardar(fila, { datos: { ...(originales ? {} : datos), nombre: 'Colores' }, publicado: true });
+      await refrescar(); abrir('colores');
+    }, [['Guardar colores', false], ['Volver a los originales', true]]));
+  }
+
+  async function unico(donde, id, tipo, campos, titulo, base = {}) {
     const fila = (await API.filas('contenido', `select=*&id=eq.${id}`))[0] || { id, tipo, datos: {} };
     let actual = fila;
-    donde.append(nodo('h3', {}, titulo), formulario(campos, actual.datos, async datos => {
-      actual = await guardar(actual, { datos: { ...datos, nombre: titulo }, publicado: true });
+    donde.append(nodo('h3', {}, titulo), formulario(campos, { ...base, ...actual.datos }, async datos => {
+      actual = await guardarYLimpiar(actual, { datos: { ...actual.datos, ...datos, nombre: titulo }, publicado: true });
       await refrescar();
     }, [['Guardar', true]]));
   }
   async function perfiles(donde) {
     donde.replaceChildren();
-    await unico(donde, 'perfil-mizu', 'perfil', PERFIL, 'Mizu');
-    await unico(donde, 'perfil-tatay', 'perfil', PERFIL, 'Tatay');
+    const de = id => ({ ...EJEMPLO.perfiles[id], apodo: EJEMPLO.perfiles[id].nombre });
+    await unico(donde, 'perfil-mizu', 'perfil', PERFIL, 'Mizu', de('mizu'));
+    await unico(donde, 'perfil-tatay', 'perfil', PERFIL, 'Tatay', de('tatay'));
   }
-  async function ajustes(donde) { donde.replaceChildren(); await unico(donde, 'ajustes', 'ajustes', AJUSTES, 'Personalización'); }
+  async function ajustes(donde) { donde.replaceChildren(); await unico(donde, 'ajustes', 'ajustes', AJUSTES, 'Personalización', { saludos: EJEMPLO.saludos, amistad: EJEMPLO.amistad }); }
 
   async function mensajes(donde) {
     const filas = await API.filas('mensajes', 'select=*&order=aprobado.asc,creado.desc');
     donde.replaceChildren(...filas.map(m => nodo('div', { className: 'item' },
       nodo('span', {}, nodo('b', {}, m.quien), ` (${m.tipo}${m.aprobado ? '' : ', pendiente'}): ${m.texto}`),
-      ...(m.aprobado ? [] : [boton('Aprobar', async () => { await API.cambiar('mensajes', `id=eq.${m.id}`, { aprobado: true }); await refrescar(); abrir('mensajes'); })]),
+      boton(m.aprobado ? 'Quitar de la página' : 'Aprobar', async () => { await API.cambiar('mensajes', `id=eq.${m.id}`, { aprobado: !m.aprobado }); await refrescar(); abrir('mensajes'); }),
       boton('Borrar', async () => {
         if (!await confirmar('¿Borrar este mensaje?')) return;
         await API.borrar('mensajes', `id=eq.${m.id}`); await refrescar(); abrir('mensajes');

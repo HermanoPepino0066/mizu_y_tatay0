@@ -150,3 +150,5 @@ form { display: grid; gap: 6px; }
 .panel img.vista { max-width: 90px; max-height: 60px; }
 .peligro { background: var(--durazno); }
 #confirmar { max-width: 90vw; text-align: center; color: var(--tinta); background: var(--crema); border: 3px outset var(--rosa); }
+.panel input[type=color] { width: 70px; height: 32px; padding: 2px; }
+.panel .item input[type=text] { flex: 1 1 140px; min-width: 0; }

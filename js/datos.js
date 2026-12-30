@@ -1,6 +1,27 @@
 // Contenido del sitio. En la etapa 2 estos datos vendrán de la base de datos.
 // Todo es de EJEMPLO: cámbienlo por lo suyo.
+// Cajas que se pueden quitar, volver a poner y renombrar desde el panel
+const CAJAS = {
+  hello: '♡ HELLO! ♡', blinkies: 'Blinkies (frases parpadeantes)', recientes: 'Publicaciones recientes', galeria: 'Galería',
+  stickers: 'Stickers', perfiles: 'Perfiles en la portada', menu: 'Menú', novedades: 'Novedades', favoritos: 'Favoritos', calendario: 'Calendario',
+  todo: 'To do ✎', musica: 'Sonando ahora', mascota: 'Kumo ☁ nuestra mascota', suerte: 'Galleta de la suerte',
+  links: 'Links', juego: 'Memorama pixel', amistad: 'Nuestra amistad ♡'
+};
+
 const DATOS = {
+  textos: {
+    barra: 'mizu_y_tatay.html', kana: 'くものおへや ☆ ようこそ！', titulo: ["Mizu &", "Tatay's", 'Cloud Room'],
+    bienvenida: 'Este es el espacio de Mizu y Tatay para guardar lo que nos gusta. Está en construcción, ¡explora con cariño!',
+    blinkies: ['✿ best friends ✿', '♪ music lover', '☆ anime 4ever', '♡ since 2026'],
+    botones: ['BEST FRIENDS', 'CAT LOVER', 'Y2K WEB', 'CLOUD ROOM', 'MUSIC ON'],
+    pie: '© Mizu & Tatay', mascota: 'Kumo',
+    suertes: ['Hoy te saldrá bien un dibujo.', 'Alguien piensa en ti ♡', 'Toma agua, como Mizu manda.', 'Un sticker nuevo se acerca.']
+  },
+  categorias: {
+    post: ['novedades', 'videojuegos', 'anime', 'música', 'dibujos', 'vida diaria'],
+    favorito: ['Personajes', 'Anime', 'Videojuegos', 'Películas', 'Artistas']
+  },
+  nombres: {}, cajas: {}, cajasOcultas: [], colores: {},
   ocultas: [],
   stickers: [],
   enlaces: [{ nombre: 'Neocities', url: 'https://neocities.org' }],

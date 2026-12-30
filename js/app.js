@@ -32,7 +32,7 @@ function pixel(nombre, tam = 32) {
 
 /* ---------- Utilidades ---------- */
 function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
-const caja = (titulo, cuerpo, clase = '') => `<section class="caja ${clase}"><h2>${titulo}</h2><div class="cuerpo">${cuerpo}</div></section>`;
+const caja = (titulo, cuerpo, clase = '', id = '') => `<section class="caja ${clase}" data-caja="${id}"><h2>${titulo}</h2><div class="cuerpo">${cuerpo}</div></section>`;
 const autor = a => a === 'ambas' ? 'Mizu ♡ Tatay' : DATOS.perfiles[a].nombre;
 const lista = items => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
 function avisar(titulo, html) { $('#aviso-titulo').textContent = titulo; $('#aviso-texto').innerHTML = html; $('#aviso').showModal(); }
@@ -55,6 +55,7 @@ function detener() { callar(); pintarReproductores(); }
 const sonando = () => Boolean(turno || pista);
 function tocar(i = actual) {
   callar();
+  if (!DATOS.canciones.length) return pintarReproductores();
   actual = (i + DATOS.canciones.length) % DATOS.canciones.length;
   const c = DATOS.canciones[actual];
   if (c.url) {
@@ -69,9 +70,10 @@ function tocar(i = actual) {
   }
   pintarReproductores();
 }
+const nombreCancion = () => DATOS.canciones[actual]?.nombre || 'Sin canciones';
 function pintarReproductores() {
   $$('.reproductor').forEach(r => {
-    $('output', r).innerHTML = (sonando() ? '♫ ' : '') + DATOS.canciones[actual].nombre;
+    $('output', r).innerHTML = (sonando() ? '♫ ' : '') + nombreCancion();
     $('[data-play]', r).textContent = sonando() ? '❚❚' : '▶';
   });
 }
@@ -81,7 +83,7 @@ function reproductor() {
   $('[data-ant]', r).onclick = () => tocar(actual - 1);
   $('[data-sig]', r).onclick = () => tocar(actual + 1);
   $('[data-play]', r).onclick = () => sonando() ? detener() : tocar();
-  $('output', r).innerHTML = DATOS.canciones[actual].nombre;
+  $('output', r).innerHTML = nombreCancion();
   return r;
 }
 
@@ -92,7 +94,7 @@ function perfil(id, largo = false) {
   return caja(`${p.nombre}.exe`, `<div class="avatar">${foto}</div>
     <p><b>Nombre:</b> ${p.nombre}<br><b>Edad:</b> ${p.edad}<br><b>Signo:</b> ${p.signo}<br><b>Mood:</b> ${p.animo}</p>
     <p class="texto">${p.bio}</p><p><b>Me gusta:</b> ${p.gustos.join(', ')}</p>
-    ${largo ? `<p class="firma">${p.firma}</p>` : `<a class="btn" href="#blog/${id}">Mis entradas</a>`}`, id);
+    ${largo ? `<p class="firma">${p.firma}</p>` : `<a class="btn" href="#blog/${id}">Mis entradas</a>`}`, id, largo ? '' : 'perfiles');
 }
 function entrada(p) {
   const formulario = API.activa ? `<form class="enviar" data-tipo="comentario" data-post="${p.id}">${camposMensaje}</form>` : '';
@@ -120,20 +122,20 @@ function calendario() {
   const vacios = (new Date(año, mes, 1).getDay() + 6) % 7, dias = new Date(año, mes + 1, 0).getDate();
   const celdas = [...'LMMJVSD'].map(d => `<b>${d}</b>`).join('') + '<span></span>'.repeat(vacios) +
     Array.from({ length: dias }, (_, i) => `<span class="${i + 1 === hoy.getDate() ? 'hoy' : ''}">${i + 1}</span>`).join('');
-  return caja(hoy.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }), `<div class="calendario">${celdas}</div>`);
+  return caja(hoy.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }), `<div class="calendario">${celdas}</div>`, '', 'calendario');
 }
 function mascota() {
-  const m = el(caja('Kumo ☁ nuestra mascota', `<div class="pecera">${pixel('gato', 72)}</div><p class="dice">Kumo: miau~</p>
-    <div class="fila"><button class="btn" data-d="Ñam, ñam. ¡Gracias!">Comida</button><button class="btn" data-d="¡Otra vez, otra vez!">Jugar</button><button class="btn" data-d="Prrr... zzz">Mimos</button></div>`));
+  const m = el(caja(CAJAS.mascota, `<div class="pecera">${pixel('gato', 72)}</div><p class="dice">${DATOS.textos.mascota}: miau~</p>
+    <div class="fila"><button class="btn" data-d="Ñam, ñam. ¡Gracias!">Comida</button><button class="btn" data-d="¡Otra vez, otra vez!">Jugar</button><button class="btn" data-d="Prrr... zzz">Mimos</button></div>`, '', 'mascota'));
   $$('[data-d]', m).forEach(b => b.onclick = () => {
-    $('.dice', m).textContent = 'Kumo: ' + b.dataset.d;
+    $('.dice', m).innerHTML = `${DATOS.textos.mascota}: ${b.dataset.d}`;
     const p = $('.pecera', m); p.classList.remove('salta'); void p.offsetWidth; p.classList.add('salta');
   });
   return m;
 }
 function juego() {
   const cartas = ['corazon', 'estrella', 'flor', 'gota', 'gato', 'mono'].flatMap(x => [x, x]).sort(() => Math.random() - 0.5);
-  const j = el(caja('Memorama pixel', `<div class="memorama">${cartas.map(c => `<button class="btn" data-c="${c}" aria-label="Carta">?</button>`).join('')}</div><p class="dice">Encuentra las parejas.</p>`));
+  const j = el(caja('Memorama pixel', `<div class="memorama">${cartas.map(c => `<button class="btn" data-c="${c}" aria-label="Carta">?</button>`).join('')}</div><p class="dice">Encuentra las parejas.</p>`, '', 'juego'));
   let abiertas = [], logradas = 0;
   $$('[data-c]', j).forEach(b => b.onclick = () => {
     if (abiertas.length === 2 || b.dataset.ok || abiertas.includes(b)) return;
@@ -154,21 +156,21 @@ const SECCIONES = {
     const v = el(`<div class="portal">
       <div class="col izq">${perfil('mizu')}</div>
       <div class="col centro">
-        ${caja('♡ HELLO! ♡', `<p>Este es el espacio de Mizu y Tatay para guardar lo que nos gusta. Está en construcción, ¡explora con cariño!</p><div class="desfile">${['flor','corazon','gato','estrella','mono'].map(i => pixel(i, 30)).join('')}</div>`)}
-        <div class="blinkies"><span>✿ best friends ✿</span><span>♪ music lover</span><span>☆ anime 4ever</span><span>♡ since 2026</span></div>
-        ${caja('Publicaciones recientes', DATOS.posts.slice(0, 3).map(entrada).join('') || '<p>Aún no hay entradas.</p>')}
-        ${caja('Galería', miniaturas(DATOS.galeria.slice(0, 6)) + '<a class="btn" href="#gallery">Ver todo</a>')}
-        ${DATOS.stickers.length ? `<div class="stickers">${DATOS.stickers.map(u => `<img src="${u}" alt="Sticker">`).join('')}</div>` : ''}
+        ${caja(CAJAS.hello, `<p class="texto">${DATOS.textos.bienvenida}</p><div class="desfile">${['flor','corazon','gato','estrella','mono'].map(i => pixel(i, 30)).join('')}</div>`, '', 'hello')}
+        <div class="blinkies" data-caja="blinkies">${DATOS.textos.blinkies.map(t => `<span>${t}</span>`).join('')}</div>
+        ${caja(CAJAS.recientes, DATOS.posts.slice(0, 3).map(entrada).join('') || '<p>Aún no hay entradas.</p>', '', 'recientes')}
+        ${caja(CAJAS.galeria, miniaturas(DATOS.galeria.slice(0, 6)) + '<a class="btn" href="#gallery">Ver todo</a>', '', 'galeria')}
+        ${DATOS.stickers.length ? `<div class="stickers" data-caja="stickers">${DATOS.stickers.map(u => `<img src="${u}" alt="Sticker">`).join('')}</div>` : ''}
       </div>
       <div class="col der">${perfil('tatay')}
-        ${caja('Menú', `<div class="menu">${visibles().filter(([id]) => id !== 'home').map(([id, s]) => `<a class="btn" href="#${id}">${pixel(s.icono, 18)} ${s.titulo}</a>`).join('')}</div>`)}
-        ${caja('Novedades', lista(DATOS.novedades))}
-        ${caja('Favoritos', lista(DATOS.favoritos.Personajes))}
+        ${caja('Menú', `<div class="menu">${visibles().filter(([id]) => id !== 'home').map(([id, s]) => `<a class="btn" href="#${id}">${pixel(s.icono, 18)} ${titulo(id)}</a>`).join('')}</div>`, '', 'menu')}
+        ${caja(CAJAS.novedades, lista(DATOS.novedades), '', 'novedades')}
+        ${caja(CAJAS.favoritos, lista(Object.values(DATOS.favoritos)[0] || []), '', 'favoritos')}
       </div>
-      <div class="widgets">${calendario()}${caja('To do ✎', DATOS.pendientes.map(t => `<label><input type="checkbox"> ${t}</label>`).join(''))}${caja('Sonando ahora', '')}</div>
+      <div class="widgets">${calendario()}${caja(CAJAS.todo, DATOS.pendientes.map(t => `<label><input type="checkbox"> ${t}</label>`).join(''), '', 'todo')}${caja(CAJAS.musica, '', '', 'musica')}</div>
     </div>`);
     const w = $('.widgets', v);
-    w.lastElementChild.querySelector('.cuerpo').append(reproductor());
+    $('[data-caja=musica] .cuerpo', w).append(reproductor());
     w.append(mascota());
     const marcas = memoria.leer('pendientes', []);
     $$('input', w).forEach((c, i) => { c.checked = !!marcas[i]; c.onchange = () => { marcas[i] = c.checked; memoria.guardar('pendientes', marcas); }; });
@@ -176,7 +178,7 @@ const SECCIONES = {
     return v;
   } },
   blog: { titulo: 'Blog', icono: 'carta', crear(filtro = 'todas') {
-    const v = el(`<div class="pagina">${caja('Blog', `<div class="fila">${[['todas','Todas'],['mizu','Mizu'],['tatay','Tatay'],['ambas','Juntas']].map(([id, n]) => `<button class="btn" data-f="${id}">${n}</button>`).join('')}</div><div class="posts"></div>`)}</div>`);
+    const v = el(`<div class="pagina">${caja(titulo('blog'), `<div class="fila">${[['todas','Todas'],['mizu',DATOS.perfiles.mizu.nombre],['tatay',DATOS.perfiles.tatay.nombre],['ambas','Juntas']].map(([id, n]) => `<button class="btn" data-f="${id}">${n}</button>`).join('')}</div><div class="posts"></div>`)}</div>`);
     const filtrar = f => {
       const posts = DATOS.posts.filter(p => f === 'todas' || p.autor === f);
       $('.posts', v).innerHTML = posts.map(entrada).join('') || '<p>Aún no hay entradas.</p>';
@@ -186,14 +188,14 @@ const SECCIONES = {
     filtrar(filtro);
     return v;
   } },
-  about: { titulo: 'About us', icono: 'corazon', crear: () => el(`<div class="pagina dos">${perfil('mizu', true)}${perfil('tatay', true)}${caja('Nuestra amistad ♡', `<p>${DATOS.amistad}</p>`, 'ancha')}</div>`) },
+  about: { titulo: 'About us', icono: 'corazon', crear: () => el(`<div class="pagina dos">${perfil('mizu', true)}${perfil('tatay', true)}${caja(CAJAS.amistad, `<p class="texto">${DATOS.amistad}</p>`, 'ancha', 'amistad')}</div>`) },
   gallery: { titulo: 'Gallery', icono: 'carpeta', crear() {
     const albumes = [...new Set(DATOS.galeria.map(f => f.album || 'Álbum compartido'))];
     const v = el(`<div class="pagina">${albumes.map(a => caja(a, miniaturas(DATOS.galeria.filter(f => (f.album || 'Álbum compartido') === a)))).join('') || caja('Álbum compartido', miniaturas([]))}</div>`);
     activarFotos(v); return v;
   } },
   favourites: { titulo: 'Favourites', icono: 'estrella', crear: () => el(`<div class="pagina dos">${Object.entries(DATOS.favoritos).map(([t, i]) => caja(t, lista(i))).join('')}</div>`) },
-  guestbook: { titulo: 'Guestbook', icono: 'mono', crear: () => el(`<div class="pagina">${caja('Libro de visitas',
+  guestbook: { titulo: 'Guestbook', icono: 'mono', crear: () => el(`<div class="pagina">${caja(titulo('guestbook'),
     (DATOS.guestbook.map(m => `<article class="post"><b>${m.quien}</b><p class="texto">${m.texto}</p></article>`).join('') || '<p>Todavía no hay mensajes.</p>') +
     (API.activa ? `<form class="enviar" data-tipo="guestbook">${camposMensaje}</form><p class="nota">Los mensajes aparecen cuando Mizu o Tatay los aprueban.</p>`
                 : '<p class="nota">Para recibir mensajes reales falta conectar la base de datos (ver CONFIGURAR.md).</p>'))}</div>`) },
@@ -204,15 +206,27 @@ const SECCIONES = {
     return v;
   } },
   extras: { titulo: 'Extras', icono: 'gato', crear() {
-    const v = el(`<div class="pagina dos">${caja('Galleta de la suerte', '<button class="btn" data-suerte>Abrir galleta</button><p class="dice"></p>')}${caja('Links', lista(DATOS.enlaces.map(e => `<a href="${e.url}" target="_blank" rel="noopener">${e.nombre}</a>`)))}</div>`);
-    const frases = ['Hoy te saldrá bien un dibujo.', 'Alguien piensa en ti ♡', 'Toma agua, como Mizu manda.', 'Un sticker nuevo se acerca.'];
-    $('[data-suerte]', v).onclick = () => $('.dice', v).textContent = frases[Math.random() * frases.length | 0];
+    const v = el(`<div class="pagina dos">${caja(CAJAS.suerte, '<button class="btn" data-suerte>Abrir galleta</button><p class="dice"></p>', '', 'suerte')}${caja(CAJAS.links, lista(DATOS.enlaces.map(e => `<a href="${e.url}" target="_blank" rel="noopener">${e.nombre}</a>`)), '', 'links')}</div>`);
+    const frases = DATOS.textos.suertes;
+    $('[data-suerte]', v).onclick = () => $('.dice', v).innerHTML = frases[Math.random() * frases.length | 0] || '';
     v.append(juego(), mascota());
     return v;
   } },
   desktop: { titulo: 'Desktop', icono: 'nube' },
   admin: { titulo: 'Admin', icono: 'llave', crear: () => crearPanel() }
 };
+
+// Nombre de una sección (se puede cambiar desde el panel)
+const titulo = id => DATOS.nombres[id] || SECCIONES[id].titulo;
+// Quita o renombra cajas según lo elegido en el panel
+function aplicarCajas(vista) {
+  $$('[data-caja]', vista).forEach(c => {
+    const id = c.dataset.caja;
+    if (DATOS.cajasOcultas.includes(id)) c.remove();
+    else if (DATOS.cajas[id] && id !== 'perfiles') { const h = $('h2', c); if (h) h.innerHTML = DATOS.cajas[id]; }
+  });
+  return vista;
+}
 
 /* ---------- Escritorio ---------- */
 let capa = 10;
@@ -222,9 +236,9 @@ function abrirVentana(id) {
   if (!v) {
     const n = $$('#ventanas .ventana').length;
     v = el(`<div class="ventana" data-id="${id}" style="left:${120 + n * 28}px;top:${24 + n * 24}px">
-      <div class="barra-titulo"><span>${s.titulo}</span><span><button aria-label="Minimizar">_</button><button aria-label="Cerrar">×</button></span></div><div class="contenido"></div></div>`);
-    $('.contenido', v).append(id === 'papelera' ? el('<p>La papelera está limpia ✨<br>Solo quedan migas de galleta.</p>') : s.crear());
-    const boton = el(`<button class="btn" data-id="${id}">${s.titulo}</button>`);
+      <div class="barra-titulo"><span>${titulo(id)}</span><span><button aria-label="Minimizar">_</button><button aria-label="Cerrar">×</button></span></div><div class="contenido"></div></div>`);
+    $('.contenido', v).append(id === 'papelera' ? el('<p>La papelera está limpia ✨<br>Solo quedan migas de galleta.</p>') : aplicarCajas(s.crear()));
+    const boton = el(`<button class="btn" data-id="${id}">${titulo(id)}</button>`);
     boton.onclick = () => { v.hidden = false; v.style.zIndex = ++capa; };
     const [min, cerrar] = $$('.barra-titulo button', v);
     min.onclick = () => v.hidden = true;
@@ -257,8 +271,8 @@ const ponerFondo = () => {
 };
 function prepararEscritorio() {
   const entradas = [...visibles().filter(([id]) => id !== 'desktop'), ['papelera', SECCIONES.papelera]];
-  $('#iconos').innerHTML = entradas.map(([id, s]) => `<button data-abrir="${id}">${pixel(s.icono, 40)}<span>${s.titulo}</span></button>`).join('');
-  $('#menu-inicio').innerHTML = entradas.map(([id, s]) => `<button data-abrir="${id}">${pixel(s.icono, 20)} ${s.titulo}</button>`).join('') +
+  $('#iconos').innerHTML = entradas.map(([id, s]) => `<button data-abrir="${id}">${pixel(s.icono, 40)}<span>${titulo(id)}</span></button>`).join('');
+  $('#menu-inicio').innerHTML = entradas.map(([id, s]) => `<button data-abrir="${id}">${pixel(s.icono, 20)} ${titulo(id)}</button>`).join('') +
     '<button id="cambiar-fondo">🖼 Cambiar fondo</button><a href="#home">⏻ Volver al sitio</a>';
   const menu = v => { $('#menu-inicio').hidden = !v; $('#inicio').setAttribute('aria-expanded', v); };
   $$('[data-abrir]').forEach(b => b.onclick = () => { abrirVentana(b.dataset.abrir); menu(false); });
@@ -268,7 +282,7 @@ function prepararEscritorio() {
 }
 
 /* ---------- Navegación ---------- */
-const visibles = () => Object.entries(SECCIONES).filter(([id, s]) => !s.oculta && (['home', 'admin', 'desktop'].includes(id) || !DATOS.ocultas.includes(id)));
+const visibles = () => Object.entries(SECCIONES).filter(([id, s]) => !s.oculta && (['home', 'admin'].includes(id) || !DATOS.ocultas.includes(id)));
 function navegar() {
   let [id, filtro] = location.hash.slice(1).split('/');
   if (!visibles().some(([v]) => v === id)) id = 'home';
@@ -276,7 +290,7 @@ function navegar() {
   $('#sitio').hidden = escritorio;
   $('#escritorio').hidden = !escritorio;
   $$('#pestanas a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + id));
-  if (!escritorio) { $('#vista').replaceChildren(SECCIONES[id].crear(filtro)); pintarReproductores(); }
+  if (!escritorio) { $('#vista').replaceChildren(aplicarCajas(SECCIONES[id].crear(filtro))); pintarReproductores(); }
   scrollTo(0, 0);
 }
 
@@ -305,11 +319,11 @@ async function cargar() {
     const id = p.id.replace('perfil-', '');
     if (!DATOS.perfiles[id]) continue;
     const gustos = Array.isArray(p.gustos) ? p.gustos : [];
-    DATOS.perfiles[id] = { ...DATOS.perfiles[id], ...p, gustos, nombre: DATOS.perfiles[id].nombre, icono: DATOS.perfiles[id].icono, avatar: segura(p.crudo.avatar) };
+    DATOS.perfiles[id] = { ...DATOS.perfiles[id], ...p, gustos, nombre: p.apodo || DATOS.perfiles[id].nombre, icono: DATOS.perfiles[id].icono, avatar: segura(p.crudo.avatar) };
   }
   const a = de('ajustes')[0];
   if (a) {
-    if (a.saludos?.length) DATOS.saludos = a.saludos;
+    if (a.saludos) DATOS.saludos = a.saludos.length ? a.saludos : [''];
     DATOS.novedades = a.novedades || [];
     DATOS.pendientes = a.pendientes || [];
     if (a.amistad) DATOS.amistad = a.amistad;
@@ -318,25 +332,51 @@ async function cargar() {
     DATOS.fondo = segura(a.crudo.fondo);
     DATOS.fondoEscritorio = segura(a.crudo.fondoEscritorio);
   }
+  const uno = id => filas.find(f => f.id === id);
+  const textos = limpiar(uno('textos')?.datos || {});
+  for (const k of Object.keys(EJEMPLO.textos)) {
+    if (Array.isArray(textos[k])) DATOS.textos[k] = textos[k];
+    else if (textos[k]) DATOS.textos[k] = textos[k];
+  }
+  const cat = limpiar(uno('categorias')?.datos || {});
+  for (const k of ['post', 'favorito']) if (cat[k]) DATOS.categorias[k] = cat[k];
+  const sec = limpiar(uno('secciones')?.datos || {});
+  DATOS.nombres = sec.nombres || {};
+  DATOS.cajas = sec.cajas || {};
+  DATOS.cajasOcultas = sec.cajasOcultas || [];
+  if (sec.ocultas) DATOS.ocultas = sec.ocultas;
+  const colores = uno('colores')?.datos || {};
+  DATOS.colores = Object.fromEntries(Object.entries(colores).filter(([, v]) => /^#[0-9a-f]{6}$/i.test(v)));
   const fav = de('favorito');
-  DATOS.favoritos = Object.fromEntries(Object.keys(EJEMPLO.favoritos).map(k => [k, []]));
-  for (const f of fav) (DATOS.favoritos[f.categoria] ||= []).push(f.nombre);
+  DATOS.favoritos = Object.fromEntries(DATOS.categorias.favorito.map(k => [k, fav.filter(f => f.categoria === k).map(f => f.nombre)]));
+  const quitados = uno('quitados')?.datos || {};
   DATOS.stickers = de('sticker').map(x => segura(x.crudo.img)).filter(Boolean);
-  DATOS.enlaces = [...EJEMPLO.enlaces, ...de('enlace').map(x => ({ nombre: x.nombre, url: segura(x.crudo.url) })).filter(x => x.url)];
-  DATOS.canciones = [...EJEMPLO.canciones, ...de('cancion').map(c => ({ nombre: c.nombre, url: segura(c.crudo.url) })).filter(c => c.url)];
+  DATOS.enlaces = [...EJEMPLO.enlaces.filter(e => !quitados.enlaces?.includes(e.nombre)), ...de('enlace').map(x => ({ nombre: x.nombre, url: segura(x.crudo.url) })).filter(x => x.url)];
+  DATOS.canciones = [...EJEMPLO.canciones.filter(c => !quitados.canciones?.includes(c.nombre)), ...de('cancion').map(c => ({ nombre: c.nombre, url: segura(c.crudo.url) })).filter(c => c.url)];
   const fechas = filas.map(f => f.actualizado).sort();
   if (fechas.length) DATOS.actualizado = new Date(fechas.at(-1)).toLocaleDateString('es-MX');
 }
 
 // Aplica los datos a lo que está fuera de la vista actual
 function pintarMarco() {
-  $('#pestanas').innerHTML = visibles().map(([id, s]) => `<a href="#${id}">${pixel(s.icono, 16)} ${s.titulo}</a>`).join('');
+  $('#pestanas').innerHTML = visibles().map(([id, s]) => `<a href="#${id}">${pixel(s.icono, 16)} ${titulo(id)}</a>`).join('');
   $('#saludo').innerHTML = DATOS.saludos[Math.random() * DATOS.saludos.length | 0];
   $('#actualizado').innerHTML = DATOS.actualizado;
   $('.banner').style.backgroundImage = DATOS.banner ? `url("${DATOS.banner}")` : '';
   if (DATOS.fondo) document.documentElement.style.setProperty('--fondo-sitio', `url("${DATOS.fondo}")`);
   else document.documentElement.style.removeProperty('--fondo-sitio');
   actual = 0;
+  const t = DATOS.textos;
+  $('#barra-nombre').innerHTML = t.barra;
+  $('#kana').innerHTML = t.kana;
+  $('#titulo').innerHTML = t.titulo.join('<br>');
+  document.title = $('#titulo').innerText.replace(/\n/g, ' ');
+  $('#pie').innerHTML = t.pie;
+  $('#botones88').innerHTML = t.botones.map((x, i) => `<span>${pixel(['flor', 'gato', 'estrella', 'nube', 'nota'][i % 5], 16)}${x}</span>`).join('');
+  for (const c of ['rosa', 'rosa-f', 'cielo', 'menta', 'mantequilla', 'lavanda', 'crema', 'tinta']) {
+    if (DATOS.colores[c]) document.documentElement.style.setProperty('--' + c, DATOS.colores[c]);
+    else document.documentElement.style.removeProperty('--' + c);
+  }
   prepararEscritorio();
 }
 
@@ -356,7 +396,6 @@ document.addEventListener('submit', async e => {
 });
 
 /* ---------- Arranque ---------- */
-$('#botones88').innerHTML = [['flor','BEST FRIENDS'],['gato','CAT LOVER'],['estrella','Y2K WEB'],['nube','CLOUD ROOM'],['nota','MUSIC ON']].map(([i, t]) => `<span>${pixel(i, 16)}${t}</span>`).join('');
 async function contarVisitas() {
   if (API.activa) {
     try {
