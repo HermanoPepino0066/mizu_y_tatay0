@@ -121,7 +121,7 @@ async function ajustar(id, nombre, cambio) {
 // Refresca la web pública después de un cambio
 async function refrescar() { await cargar(); pintarMarco(); }
 
-function crearPanel() {
+function crearPanel(inicial) {
   const panel = nodo('div', { className: 'pagina panel' });
   const marco = (titulo, ...hijos) => {
     const c = el(caja(titulo, ''));
@@ -136,6 +136,7 @@ function crearPanel() {
   }
 
   function entrar() {
+    EDITOR.revisar();
     const correo = nodo('input', { type: 'email', required: true, autocomplete: 'username' });
     const clave = nodo('input', { type: 'password', required: true, autocomplete: 'current-password' });
     const estado = nodo('output');
@@ -148,10 +149,12 @@ function crearPanel() {
     panel.replaceChildren(marco('Iniciar sesión', form));
   }
 
-  function abrir(pestana = 'post') {
+  function abrir(pestana = inicial || 'post') {
     const contenido = nodo('div');
     const menu = [...Object.entries(TIPOS).map(([id, t]) => [id, t.nombre]), ['perfiles', 'Perfiles'], ['secciones', 'Secciones'], ['textos', 'Textos'], ['categorias', 'Categorías'], ['ajustes', 'Personalizar'], ['colores', 'Colores'],
       ['mensajes', 'Mensajes'], ['historial', 'Historial'], ['respaldo', 'Respaldo']];
+    if (!menu.some(([id]) => id === pestana)) pestana = 'post';
+    queueMicrotask(EDITOR.revisar);
     const barra = nodo('div', { className: 'fila' }, ...menu.map(([id, n]) => {
       const b = boton(n, () => abrir(id));
       b.setAttribute('aria-pressed', id === pestana);
@@ -248,7 +251,16 @@ function crearPanel() {
       ...Object.entries(CAJAS).map(([id, n]) => fila(id, n, 'cajas', 'cajasOcultas', propia.cajasOcultas || [])));
   }
 
-  async function textos(donde) { donde.replaceChildren(); await unico(donde, 'textos', 'textos', TEXTOS, 'Textos', EJEMPLO.textos); }
+  async function textos(donde) {
+    donde.replaceChildren(nodo('p', { className: 'nota' }, 'Para cambiar cualquier otro texto: vayan a la página, pulsen "✎ Editar textos" y toquen lo que quieran cambiar.'));
+    await unico(donde, 'textos', 'textos', TEXTOS, 'Textos', EJEMPLO.textos);
+    const mapa = (await API.filas('contenido', 'select=*&id=eq.frases'))[0]?.datos.mapa || {};
+    if (Object.keys(mapa).length) donde.append(nodo('h3', {}, 'Textos que cambiaron tocándolos'), ...Object.entries(mapa).map(([antes, ahora]) =>
+      nodo('div', { className: 'item' }, nodo('span', {}, `${antes} → ${ahora || '(oculto)'}`), boton('Volver al original', async () => {
+        try { await ajustar('frases', 'Textos de la página', d => { delete d.mapa[antes]; }); EDITOR.aplicar(); abrir('textos'); }
+        catch (e) { avisar('Ups', 'No se pudo cambiar. Inténtalo otra vez.'); }
+      }))));
+  }
   async function categorias(donde) {
     donde.replaceChildren(nodo('p', { className: 'nota' }, 'Si quitan una categoría de favoritos, lo que tenga dentro se oculta hasta que la pongan otra vez.'));
     await unico(donde, 'categorias', 'categorias', CATEGORIAS, 'Categorías', EJEMPLO.categorias);

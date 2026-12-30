@@ -152,3 +152,15 @@ form { display: grid; gap: 6px; }
 #confirmar { max-width: 90vw; text-align: center; color: var(--tinta); background: var(--crema); border: 3px outset var(--rosa); }
 .panel input[type=color] { width: 70px; height: 32px; padding: 2px; }
 .panel .item input[type=text] { flex: 1 1 140px; min-width: 0; }
+.btn.lapiz { display: inline-block; margin-top: 6px; background: var(--mantequilla); font-size: 13px; text-decoration: none; }
+#modo-editar { position: fixed; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(52px + env(safe-area-inset-bottom, 0px)); z-index: 2000; background: var(--mantequilla); box-shadow: 0 2px 8px #0004; }
+body.editando { outline: 3px dashed var(--rosa-f); outline-offset: -3px; }
+#editor { width: min(420px, 92vw); color: var(--tinta); background: var(--crema); border: 3px outset var(--rosa); }
+#editor textarea { width: 100%; font: inherit; }
+/* Celulares */
+@media (max-width: 600px) {
+  input, textarea, select { font-size: 16px !important; } /* evita que el iPhone haga zoom al escribir */
+  .btn, #pestanas a { min-height: 40px; }
+  body { -webkit-text-size-adjust: 100%; }
+}
+body.con-boton #sitio footer { padding-bottom: 70px; }

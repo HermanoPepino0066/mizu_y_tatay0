@@ -213,18 +213,31 @@ const SECCIONES = {
     return v;
   } },
   desktop: { titulo: 'Desktop', icono: 'nube' },
-  admin: { titulo: 'Admin', icono: 'llave', crear: () => crearPanel() }
+  admin: { titulo: 'Admin', icono: 'llave', crear: pestana => crearPanel(pestana) }
 };
 
 // Nombre de una sección (se puede cambiar desde el panel)
 const titulo = id => DATOS.nombres[id] || SECCIONES[id].titulo;
+// Botones ✎ para las administradoras: cada uno abre la parte del panel que edita ese cuadro
+const EDITAR = {
+  hello: 'textos', blinkies: 'textos', mascota: 'textos', suerte: 'textos', perfiles: 'perfiles', recientes: 'post', galeria: 'foto',
+  stickers: 'sticker', menu: 'secciones', novedades: 'ajustes', todo: 'ajustes', amistad: 'ajustes', favoritos: 'favorito',
+  musica: 'cancion', links: 'enlace'
+};
+const EDITAR_PAGINA = { blog: 'post', gallery: 'foto', favourites: 'favorito', guestbook: 'mensajes', music: 'cancion', about: 'perfiles' };
+const lapiz = (pestana, texto = '✎ Editar') => el(`<a class="btn lapiz" href="#admin/${pestana}">${texto}</a>`);
+
 // Quita o renombra cajas según lo elegido en el panel
-function aplicarCajas(vista) {
+function aplicarCajas(vista, seccion) {
+  const admin = Boolean(API.sesion?.nombre);
   $$('[data-caja]', vista).forEach(c => {
     const id = c.dataset.caja;
-    if (DATOS.cajasOcultas.includes(id)) c.remove();
-    else if (DATOS.cajas[id] && id !== 'perfiles') { const h = $('h2', c); if (h) h.innerHTML = DATOS.cajas[id]; }
+    if (DATOS.cajasOcultas.includes(id)) return c.remove();
+    const h = $('h2', c);
+    if (h && DATOS.cajas[id] && id !== 'perfiles') h.innerHTML = DATOS.cajas[id];
+    if (admin && EDITAR[id]) ($('.cuerpo', c) || c).append(lapiz(EDITAR[id]));
   });
+  if (admin && EDITAR_PAGINA[seccion]) vista.prepend(lapiz(EDITAR_PAGINA[seccion], '✎ Editar esta sección'));
   return vista;
 }
 
@@ -237,7 +250,7 @@ function abrirVentana(id) {
     const n = $$('#ventanas .ventana').length;
     v = el(`<div class="ventana" data-id="${id}" style="left:${120 + n * 28}px;top:${24 + n * 24}px">
       <div class="barra-titulo"><span>${titulo(id)}</span><span><button aria-label="Minimizar">_</button><button aria-label="Cerrar">×</button></span></div><div class="contenido"></div></div>`);
-    $('.contenido', v).append(id === 'papelera' ? el('<p>La papelera está limpia ✨<br>Solo quedan migas de galleta.</p>') : aplicarCajas(s.crear()));
+    $('.contenido', v).append(id === 'papelera' ? el('<p>La papelera está limpia ✨<br>Solo quedan migas de galleta.</p>') : aplicarCajas(s.crear(), id));
     const boton = el(`<button class="btn" data-id="${id}">${titulo(id)}</button>`);
     boton.onclick = () => { v.hidden = false; v.style.zIndex = ++capa; };
     const [min, cerrar] = $$('.barra-titulo button', v);
@@ -290,7 +303,13 @@ function navegar() {
   $('#sitio').hidden = escritorio;
   $('#escritorio').hidden = !escritorio;
   $$('#pestanas a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + id));
-  if (!escritorio) { $('#vista').replaceChildren(aplicarCajas(SECCIONES[id].crear(filtro))); pintarReproductores(); }
+  if (!escritorio) { $('#vista').replaceChildren(aplicarCajas(SECCIONES[id].crear(filtro), id)); pintarReproductores(); }
+  $$('.lapiz-marco').forEach(b => b.remove());
+  if (API.sesion?.nombre && id !== 'admin') for (const [donde, texto] of [['.banner', '✎ Editar título'], ['footer', '✎ Editar pie']]) {
+    const b = lapiz('textos', texto);
+    b.classList.add('lapiz-marco');
+    $(donde).append(b);
+  }
   scrollTo(0, 0);
 }
 
@@ -350,6 +369,7 @@ async function cargar() {
   const fav = de('favorito');
   DATOS.favoritos = Object.fromEntries(DATOS.categorias.favorito.map(k => [k, fav.filter(f => f.categoria === k).map(f => f.nombre)]));
   const quitados = uno('quitados')?.datos || {};
+  DATOS.frases = uno('frases')?.datos.mapa || {};
   DATOS.stickers = de('sticker').map(x => segura(x.crudo.img)).filter(Boolean);
   DATOS.enlaces = [...EJEMPLO.enlaces.filter(e => !quitados.enlaces?.includes(e.nombre)), ...de('enlace').map(x => ({ nombre: x.nombre, url: segura(x.crudo.url) })).filter(x => x.url)];
   DATOS.canciones = [...EJEMPLO.canciones.filter(c => !quitados.canciones?.includes(c.nombre)), ...de('cancion').map(c => ({ nombre: c.nombre, url: segura(c.crudo.url) })).filter(c => c.url)];
@@ -419,4 +439,5 @@ addEventListener('hashchange', navegar);
   try { await cargar(); }
   catch { avisar('Sin conexión', '<p>No se pudo cargar el contenido. Lo que ves es de ejemplo.</p>'); }
   pintarMarco(); navegar(); contarVisitas();
+  EDITOR.aplicar(); EDITOR.revisar();
 })();
