@@ -76,7 +76,7 @@ function formulario(campos, datos, alGuardar, botones) {
       for (const k in leer) nuevos[k] = await leer[k]();
       await alGuardar(nuevos, extra);
       estado.textContent = 'Guardado ✓';
-    } catch (e) { estado.textContent = e.message; }
+    } catch (e) { estado.textContent = e.message; avisar('No se guardó', limpiar(String(e.message))); }
     fila.querySelectorAll('button').forEach(b => b.disabled = false);
   }));
   form.onsubmit = e => e.preventDefault();
@@ -152,7 +152,7 @@ function crearPanel(inicial) {
   function abrir(pestana = inicial || 'post') {
     const contenido = nodo('div');
     const menu = [...Object.entries(TIPOS).map(([id, t]) => [id, t.nombre]), ['perfiles', 'Perfiles'], ['secciones', 'Secciones'], ['textos', 'Textos'], ['categorias', 'Categorías'], ['ajustes', 'Personalizar'], ['colores', 'Colores'],
-      ['mensajes', 'Mensajes'], ['historial', 'Historial'], ['respaldo', 'Respaldo']];
+      ['mensajes', 'Mensajes'], ['historial', 'Historial'], ['respaldo', 'Respaldo'], ['revisar', '🔧 Revisar']];
     if (!menu.some(([id]) => id === pestana)) pestana = 'post';
     queueMicrotask(EDITOR.revisar);
     const barra = nodo('div', { className: 'fila' }, ...menu.map(([id, n]) => {
@@ -163,7 +163,7 @@ function crearPanel(inicial) {
     panel.replaceChildren(marco('Admin Panel',
       nodo('p', {}, 'Conectada como ', nodo('b', {}, API.sesion.nombre), ' ', boton('Cerrar sesión', async () => { await API.salir(); entrar(); })),
       barra, contenido));
-    const vista = TIPOS[pestana] ? () => listado(contenido, pestana) : { perfiles, secciones, textos, categorias, ajustes, colores, mensajes, historial, respaldo }[pestana].bind(null, contenido);
+    const vista = TIPOS[pestana] ? () => listado(contenido, pestana) : { perfiles, secciones, textos, categorias, ajustes, colores, mensajes, historial, respaldo, revisar }[pestana].bind(null, contenido);
     contenido.textContent = 'Cargando…';
     vista().catch(e => { contenido.textContent = e.message; if (!API.sesion) entrar(); });
   }
@@ -300,6 +300,34 @@ function crearPanel(inicial) {
         await API.borrar('mensajes', `id=eq.${m.id}`); await refrescar(); abrir('mensajes');
       }, 'peligro'))));
     if (!filas.length) donde.textContent = 'No hay mensajes.';
+  }
+
+  // Prueba cada paso de guardado con datos temporales y muestra dónde falla
+  async function revisar(donde) {
+    const lista = nodo('div'), id = 'prueba-' + crypto.randomUUID(), filtro = `id=eq.${id}`;
+    donde.replaceChildren(nodo('p', {}, 'Revisando… manden una captura de esta lista si algo sale con ✗.'), lista);
+    const paso = async (nombre, accion) => {
+      try { await accion(); lista.append(nodo('div', { className: 'item' }, `✓ ${nombre}`)); }
+      catch (e) { lista.append(nodo('div', { className: 'item' }, `✗ ${nombre}: ${e.message}`)); }
+    };
+    const exigir = (filas, motivo) => { if (!filas?.length) throw new Error(motivo); };
+    await paso('Cuenta administradora', async () => exigir(await API.filas('admins', `select=nombre&user_id=eq.${API.sesion.uid}`), 'esta cuenta no está en la tabla admins'));
+    await paso('Guardar texto nuevo', async () => exigir(await API.crear('contenido', { id, tipo: 'prueba', publicado: false, datos: { nombre: 'Prueba' } }), 'la base no devolvió la fila'));
+    await paso('Cambiar texto', async () => exigir(await API.cambiar('contenido', filtro, { datos: { nombre: 'Prueba 2' } }), 'no se cambió ninguna fila'));
+    await paso('Borrar texto', async () => exigir(await API.borrar('contenido', filtro), 'no se borró ninguna fila'));
+    let url;
+    await paso('Subir imagen', async () => {
+      const lienzo = nodo('canvas', { width: 4, height: 4 });
+      url = await API.subir(await new Promise(ok => lienzo.toBlob(ok, 'image/png')));
+    });
+    if (url) await paso('Ver la imagen subida', () => new Promise((ok, mal) => {
+      const img = new Image();
+      img.onload = ok; img.onerror = () => mal(new Error('la carpeta "archivos" no es pública'));
+      img.src = url;
+    }));
+    if (url) await borrarArchivos({ url });
+    await paso('Leer como visitante', () => API.filas('contenido', 'select=id&limit=1', { publico: true }));
+    lista.append(nodo('p', {}, 'Revisión terminada.'));
   }
 
   async function historial(donde) {

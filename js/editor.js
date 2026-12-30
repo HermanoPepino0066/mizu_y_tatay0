@@ -70,7 +70,7 @@ const EDITOR = (() => {
           if (valor === null) delete datos.mapa[clave(original)]; else datos.mapa[clave(original)] = valor.replace(/\(\d+\)/g, '(#)');
         });
         aplicar(); cerrar();
-      } catch (e) { estado.textContent = 'No se pudo guardar. Revisa tu sesión e inténtalo otra vez.'; }
+      } catch (e) { estado.textContent = 'No se pudo guardar: ' + e.message; }
     };
     d.append(nodo('p', {}, 'Cambiar este texto'), caja,
       nodo('div', { className: 'fila' }, boton('Guardar', () => guardarTexto(caja.value.trim())), boton('Original', () => guardarTexto(null)),
