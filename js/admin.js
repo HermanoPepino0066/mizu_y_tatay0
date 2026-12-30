@@ -9,7 +9,7 @@ const TIPOS = {
   foto: { nombre: 'Galería', campos: [['img', 'Foto', 'imagen'], ['nombre', 'Título', 'texto'], ['album', 'Álbum', 'texto'], ['descripcion', 'Descripción', 'largo']] },
   favorito: { nombre: 'Favoritos', campos: [['nombre', 'Nombre', 'texto'],
     ['categoria', 'Categoría', 'opciones', () => DATOS.categorias.favorito.map(x => [x, x])]] },
-  cancion: { nombre: 'Música', campos: [['nombre', 'Canción', 'texto'], ['url', 'Archivo MP3', 'audio']] },
+  cancion: { nombre: 'Música', campos: [['nombre', 'Canción', 'texto'], ['url', 'Archivo de audio (MP3, M4A, OGG o WAV, máx. 50 MB)', 'audio']] },
   sticker: { nombre: 'Stickers', campos: [['nombre', 'Nombre', 'texto'], ['img', 'Imagen o GIF', 'imagen']] },
   enlace: { nombre: 'Enlaces', campos: [['nombre', 'Nombre', 'texto'], ['url', 'Dirección (https://…)', 'texto']] }
 };
@@ -48,7 +48,7 @@ function formulario(campos, datos, alGuardar, botones) {
       let url = valor || '';
       const vista = nodo('span');
       const pintar = () => vista.replaceChildren(...(!url ? [] : [tipo === 'imagen' ? nodo('img', { src: url, className: 'vista', alt: '' }) : 'Archivo cargado ✓ ', boton('Quitar', () => { url = ''; entrada.value = ''; pintar(); })]));
-      const entrada = nodo('input', { type: 'file', accept: tipo === 'imagen' ? 'image/png,image/jpeg,image/webp,image/gif' : 'audio/mpeg' });
+      const entrada = nodo('input', { type: 'file', accept: tipo === 'imagen' ? 'image/png,image/jpeg,image/webp,image/gif' : 'audio/*,.mp3,.m4a,.ogg,.wav' });
       pintar();
       form.append(nodo('label', {}, titulo, entrada), vista);
       leer[clave] = async () => entrada.files[0] ? (url = await API.subir(await reducir(entrada.files[0]))) : url;

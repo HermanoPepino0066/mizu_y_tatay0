@@ -50,10 +50,13 @@ const API = (() => {
   const borrar = (tabla, filtro) => pedir(`/rest/v1/${tabla}?${filtro}`, { metodo: 'DELETE', cabeceras: devolver });
 
   async function subir(archivo) {
-    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3' }[archivo.type];
-    if (!ext) throw new Error('Solo se aceptan PNG, JPG, WEBP, GIF o MP3.');
+    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav' }[archivo.type];
+    if (!ext) throw new Error('Solo se aceptan imágenes PNG, JPG, WEBP o GIF, y audios MP3, M4A, OGG o WAV.');
+    if (archivo.size > 50 * 1024 * 1024) throw new Error('El archivo pesa más de 50 MB.');
+    // Algunos equipos nombran distinto el mismo formato
+    const tipo = { m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav' }[ext] || archivo.type;
     const nombre = `${crypto.randomUUID()}.${ext}`;
-    await pedir(`/storage/v1/object/archivos/${nombre}`, { metodo: 'POST', cuerpo: archivo, cabeceras: { 'Content-Type': archivo.type } });
+    await pedir(`/storage/v1/object/archivos/${nombre}`, { metodo: 'POST', cuerpo: archivo, cabeceras: { 'Content-Type': tipo } });
     return `${base}/storage/v1/object/public/archivos/${nombre}`;
   }
 
