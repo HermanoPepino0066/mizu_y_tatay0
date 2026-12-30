@@ -118,10 +118,28 @@ async function ajustar(id, nombre, cambio) {
   await refrescar();
 }
 
-// Refresca la web pública después de un cambio
-async function refrescar() { await cargar(); pintarMarco(); }
+// Refresca la web pública después de un cambio, incluida la vista que se está mirando
+async function refrescar() {
+  await cargar(); pintarMarco();
+  if (!$('#sitio').hidden && !location.hash.startsWith('#admin')) { const y = scrollY; navegar(); scrollTo(0, y); }
+  $$('#ventanas .ventana').forEach(v => {
+    const id = v.dataset.id;
+    if (id !== 'admin' && id !== 'papelera') $('.contenido', v).replaceChildren(aplicarCajas(SECCIONES[id].crear(), id));
+  });
+  pintarReproductores();
+}
 
-function crearPanel(inicial) {
+// El formulario de un cuadro, abierto sobre la misma página
+function ventanaEditar(pestana, quien) {
+  $('#ventana-editar')?.remove();
+  const d = nodo('dialog', { id: 'ventana-editar' });
+  const cerrar = () => { d.close(); d.remove(); };
+  d.append(boton('× Cerrar', cerrar), crearPanel(pestana, { solo: true, quien }));
+  d.oncancel = () => d.remove();
+  document.body.append(d); d.showModal();
+}
+
+function crearPanel(inicial, { solo = false, quien } = {}) {
   const panel = nodo('div', { className: 'pagina panel' });
   const marco = (titulo, ...hijos) => {
     const c = el(caja(titulo, ''));
@@ -160,7 +178,8 @@ function crearPanel(inicial) {
       b.setAttribute('aria-pressed', id === pestana);
       return b;
     }));
-    panel.replaceChildren(marco('Admin Panel',
+    if (solo) panel.replaceChildren(marco('Editar', contenido));
+    else panel.replaceChildren(marco('Admin Panel',
       nodo('p', {}, 'Conectada como ', nodo('b', {}, API.sesion.nombre), ' ', boton('Cerrar sesión', async () => { await API.salir(); entrar(); })),
       barra, contenido));
     const vista = TIPOS[pestana] ? () => listado(contenido, pestana) : { perfiles, secciones, textos, categorias, ajustes, colores, mensajes, historial, respaldo, revisar }[pestana].bind(null, contenido);
@@ -280,13 +299,14 @@ function crearPanel(inicial) {
     donde.append(nodo('h3', {}, titulo), formulario(campos, { ...base, ...actual.datos }, async datos => {
       actual = await guardarYLimpiar(actual, { datos: { ...actual.datos, ...datos, nombre: titulo }, publicado: true });
       await refrescar();
+      if (solo) { $('#ventana-editar')?.remove(); avisar('¡Guardado!', '<p>Los cambios ya se ven en la página.</p>'); }
     }, [['Guardar', true]]));
   }
   async function perfiles(donde) {
     donde.replaceChildren();
     const de = id => ({ ...EJEMPLO.perfiles[id], apodo: EJEMPLO.perfiles[id].nombre });
-    await unico(donde, 'perfil-mizu', 'perfil', PERFIL, 'Mizu', de('mizu'));
-    await unico(donde, 'perfil-tatay', 'perfil', PERFIL, 'Tatay', de('tatay'));
+    if (quien !== 'tatay') await unico(donde, 'perfil-mizu', 'perfil', PERFIL, 'Mizu', de('mizu'));
+    if (quien !== 'mizu') await unico(donde, 'perfil-tatay', 'perfil', PERFIL, 'Tatay', de('tatay'));
   }
   async function ajustes(donde) { donde.replaceChildren(); await unico(donde, 'ajustes', 'ajustes', AJUSTES, 'Personalización', { saludos: EJEMPLO.saludos, amistad: EJEMPLO.amistad }); }
 

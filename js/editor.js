@@ -81,7 +81,7 @@ const EDITOR = (() => {
   }
 
   document.addEventListener('click', ev => {
-    if (!activo || pasar || ev.target.closest('.panel, #pestanas, .lapiz, #editor, #confirmar, #modo-editar')) return;
+    if (!activo || pasar || ev.target.closest('.panel, #ventana-editar, #aviso, #pestanas, .lapiz, #editor, #confirmar, #modo-editar')) return;
     const campo = ev.target.closest('[placeholder]');
     const n = campo ? null : textoTocado(ev);
     if (!campo && !n) return;
@@ -90,7 +90,7 @@ const EDITOR = (() => {
     const usar = pulsable && (() => { pasar = true; pulsable.click(); pasar = false; });
     if (campo) return ventana(campo.dataset.original || campo.placeholder, campo.placeholder);
     const pestana = destino(n.parentElement);
-    if (pestana) { location.hash = 'admin/' + pestana; return; }
+    if (pestana) { ventanaEditar(pestana, ['mizu', 'tatay'].find(q => n.parentElement.closest('.caja.' + q))); return; }
     ventana(notas.get(n)?.original.trim() || n.nodeValue.trim(), n.nodeValue.trim(), usar);
   }, true);
 

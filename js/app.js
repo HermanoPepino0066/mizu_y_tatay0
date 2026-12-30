@@ -225,7 +225,11 @@ const EDITAR = {
   musica: 'cancion', links: 'enlace'
 };
 const EDITAR_PAGINA = { blog: 'post', gallery: 'foto', favourites: 'favorito', guestbook: 'mensajes', music: 'cancion', about: 'perfiles' };
-const lapiz = (pestana, texto = '✎ Editar') => el(`<a class="btn lapiz" href="#admin/${pestana}">${texto}</a>`);
+const lapiz = (pestana, texto = '✎ Editar', quien) => {
+  const b = el(`<button type="button" class="btn lapiz">${texto}</button>`);
+  b.onclick = () => ventanaEditar(pestana, quien);
+  return b;
+};
 
 // Quita o renombra cajas según lo elegido en el panel
 function aplicarCajas(vista, seccion) {
@@ -235,7 +239,7 @@ function aplicarCajas(vista, seccion) {
     if (DATOS.cajasOcultas.includes(id)) return c.remove();
     const h = $('h2', c);
     if (h && DATOS.cajas[id] && id !== 'perfiles') h.innerHTML = DATOS.cajas[id];
-    if (admin && EDITAR[id]) ($('.cuerpo', c) || c).append(lapiz(EDITAR[id]));
+    if (admin && EDITAR[id]) ($('.cuerpo', c) || c).append(lapiz(EDITAR[id], '✎ Editar', ['mizu', 'tatay'].find(q => c.classList.contains(q))));
   });
   if (admin && EDITAR_PAGINA[seccion]) vista.prepend(lapiz(EDITAR_PAGINA[seccion], '✎ Editar esta sección'));
   return vista;

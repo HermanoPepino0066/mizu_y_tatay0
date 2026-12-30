@@ -164,3 +164,5 @@ body.editando { outline: 3px dashed var(--rosa-f); outline-offset: -3px; }
   body { -webkit-text-size-adjust: 100%; }
 }
 body.con-boton #sitio footer { padding-bottom: 70px; }
+#ventana-editar { width: min(640px, 96vw); max-height: 92vh; padding: 8px; color: var(--tinta); background: var(--crema); border: 3px outset var(--rosa); }
+#ventana-editar form > .fila { position: sticky; bottom: -8px; background: var(--crema); padding: 6px 0; }
