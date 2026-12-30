@@ -352,6 +352,7 @@ async function cargar() {
     if (a.amistad) DATOS.amistad = a.amistad;
     DATOS.ocultas = a.ocultas || [];
     DATOS.banner = segura(a.crudo.banner);
+    DATOS.icono = segura(a.crudo.icono);
     DATOS.fondo = segura(a.crudo.fondo);
     DATOS.fondoEscritorio = segura(a.crudo.fondoEscritorio);
   }
@@ -394,7 +395,12 @@ function pintarMarco() {
   $('#barra-nombre').innerHTML = t.barra;
   $('#kana').innerHTML = t.kana;
   $('#titulo').innerHTML = t.titulo.join('<br>');
-  document.title = $('#titulo').innerText.replace(/\n/g, ' ');
+  const caja = el('<textarea></textarea>');
+  caja.innerHTML = t.pestana; // convierte &amp; de nuevo en &
+  document.title = caja.value;
+  const icono = $('#icono-pestana');
+  icono.dataset.original ||= icono.href;
+  icono.href = DATOS.icono || icono.dataset.original;
   $('#pie').innerHTML = t.pie;
   $('#botones88').innerHTML = t.botones.map((x, i) => `<span>${pixel(['flor', 'gato', 'estrella', 'nube', 'nota'][i % 5], 16)}${x}</span>`).join('');
   for (const c of ['rosa', 'rosa-f', 'cielo', 'menta', 'mantequilla', 'lavanda', 'crema', 'tinta']) {

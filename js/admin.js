@@ -15,10 +15,10 @@ const TIPOS = {
 };
 const PERFIL = [['apodo', 'Nombre que se muestra', 'texto'], ['avatar', 'Avatar', 'imagen'], ['bio', 'Descripción', 'largo'], ['gustos', 'Gustos (uno por línea)', 'lineas'],
   ['edad', 'Edad', 'texto'], ['signo', 'Signo', 'texto'], ['animo', 'Mood', 'texto'], ['firma', 'Firma', 'texto']];
-const AJUSTES = [['banner', 'Banner', 'imagen'], ['fondo', 'Fondo del sitio', 'imagen'], ['fondoEscritorio', 'Fondo del escritorio', 'imagen'],
+const AJUSTES = [['icono', 'Icono de la pestaña del navegador (imagen cuadrada)', 'imagen'], ['banner', 'Banner', 'imagen'], ['fondo', 'Fondo del sitio', 'imagen'], ['fondoEscritorio', 'Fondo del escritorio', 'imagen'],
   ['saludos', 'Saludos (uno por línea)', 'lineas'], ['novedades', 'Novedades (una por línea)', 'lineas'], ['pendientes', 'Lista To do (una por línea)', 'lineas'],
   ['amistad', 'Nuestra amistad', 'largo']];
-const TEXTOS = [['titulo', 'Título grande (una línea por renglón)', 'lineas'], ['kana', 'Frase sobre el título', 'texto'], ['barra', 'Nombre en la barra de la ventana', 'texto'],
+const TEXTOS = [['pestana', 'Nombre en la pestaña del navegador', 'texto'], ['titulo', 'Título grande (una línea por renglón)', 'lineas'], ['kana', 'Frase sobre el título', 'texto'], ['barra', 'Nombre en la barra de la ventana', 'texto'],
   ['bienvenida', 'Texto de bienvenida', 'largo'], ['blinkies', 'Blinkies (uno por línea)', 'lineas'], ['botones', 'Botoncitos del pie (uno por línea)', 'lineas'],
   ['pie', 'Firma del pie', 'texto'], ['mascota', 'Nombre de la mascota', 'texto'], ['suertes', 'Frases de la galleta (una por línea)', 'lineas']];
 const CATEGORIAS = [['post', 'Categorías de publicaciones (una por línea)', 'lineas'], ['favorito', 'Categorías de favoritos (una por línea)', 'lineas']];

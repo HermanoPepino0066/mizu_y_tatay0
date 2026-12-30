@@ -11,7 +11,7 @@ const CAJAS = {
 const DATOS = {
   frases: {}, // textos cambiados tocándolos en la página
   textos: {
-    barra: 'mizu_y_tatay.html', kana: 'くものおへや ☆ ようこそ！', titulo: ["Mizu &", "Tatay's", 'Cloud Room'],
+    pestana: "Mizu & Tatay's Cloud Room", barra: 'mizu_y_tatay.html', kana: 'くものおへや ☆ ようこそ！', titulo: ["Mizu &", "Tatay's", 'Cloud Room'],
     bienvenida: 'Este es el espacio de Mizu y Tatay para guardar lo que nos gusta. Está en construcción, ¡explora con cariño!',
     blinkies: ['✿ best friends ✿', '♪ music lover', '☆ anime 4ever', '♡ since 2026'],
     botones: ['BEST FRIENDS', 'CAT LOVER', 'Y2K WEB', 'CLOUD ROOM', 'MUSIC ON'],
