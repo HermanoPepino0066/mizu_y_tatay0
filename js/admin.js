@@ -1,0 +1,253 @@
+// Panel de administración. Los permisos reales los aplica la base de datos (sql/supabase.sql).
+
+// Campos de cada tipo de contenido. Para agregar uno nuevo, sumar una entrada aquí.
+const TIPOS = {
+  post: { nombre: 'Publicaciones', borrador: true, campos: [
+    ['titulo', 'Título', 'texto'], ['texto', 'Texto', 'largo'], ['fecha', 'Fecha', 'fecha'],
+    ['autor', 'Firma', 'opciones', [['mizu', 'Mizu'], ['tatay', 'Tatay'], ['ambas', 'Las dos']]],
+    ['categoria', 'Categoría', 'texto'], ['imagen', 'Imagen', 'imagen']] },
+  foto: { nombre: 'Galería', campos: [['img', 'Foto', 'imagen'], ['nombre', 'Título', 'texto'], ['album', 'Álbum', 'texto'], ['descripcion', 'Descripción', 'largo']] },
+  favorito: { nombre: 'Favoritos', campos: [['nombre', 'Nombre', 'texto'],
+    ['categoria', 'Categoría', 'opciones', ['Personajes', 'Anime', 'Videojuegos', 'Películas', 'Artistas'].map(x => [x, x])]] },
+  cancion: { nombre: 'Música', campos: [['nombre', 'Canción', 'texto'], ['url', 'Archivo MP3', 'audio']] },
+  sticker: { nombre: 'Stickers', campos: [['nombre', 'Nombre', 'texto'], ['img', 'Imagen o GIF', 'imagen']] },
+  enlace: { nombre: 'Enlaces', campos: [['nombre', 'Nombre', 'texto'], ['url', 'Dirección (https://…)', 'texto']] }
+};
+const PERFIL = [['avatar', 'Avatar', 'imagen'], ['bio', 'Descripción', 'largo'], ['gustos', 'Gustos (uno por línea)', 'lineas'],
+  ['edad', 'Edad', 'texto'], ['signo', 'Signo', 'texto'], ['animo', 'Mood', 'texto'], ['firma', 'Firma', 'texto']];
+const AJUSTES = [['banner', 'Banner', 'imagen'], ['fondo', 'Fondo del sitio', 'imagen'], ['fondoEscritorio', 'Fondo del escritorio', 'imagen'],
+  ['saludos', 'Saludos (uno por línea)', 'lineas'], ['novedades', 'Novedades (una por línea)', 'lineas'], ['pendientes', 'Lista To do (una por línea)', 'lineas'],
+  ['amistad', 'Nuestra amistad', 'largo'], ['ocultas', 'Ocultar secciones', 'marcas', ['blog', 'about', 'gallery', 'favourites', 'guestbook', 'music', 'extras']]];
+
+const hoyLocal = () => new Date().toLocaleDateString('en-CA');
+const nodo = (etiqueta, props = {}, ...hijos) => { const n = Object.assign(document.createElement(etiqueta), props); n.append(...hijos); return n; };
+const boton = (texto, accion, clase = '') => nodo('button', { type: 'button', className: 'btn ' + clase, onclick: accion }, texto);
+
+// Reduce fotos grandes antes de subirlas (GIF y WEBP se suben tal cual para no perder la animación)
+async function reducir(archivo) {
+  if (!['image/png', 'image/jpeg'].includes(archivo.type) || archivo.size < 300000) return archivo;
+  const img = await createImageBitmap(archivo);
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const lienzo = nodo('canvas', { width: img.width * k, height: img.height * k });
+  lienzo.getContext('2d').drawImage(img, 0, 0, lienzo.width, lienzo.height);
+  return new Promise(ok => lienzo.toBlob(ok, 'image/webp', 0.85));
+}
+
+function formulario(campos, datos, alGuardar, botones) {
+  const form = nodo('form'), leer = {};
+  for (const [clave, titulo, tipo, opciones] of campos) {
+    const valor = datos[clave];
+    if (tipo === 'marcas') {
+      const marcas = opciones.map(o => nodo('input', { type: 'checkbox', value: o, checked: (valor || []).includes(o) }));
+      form.append(nodo('fieldset', {}, nodo('legend', {}, titulo), ...marcas.map(m => nodo('label', { className: 'marca' }, m, m.value))));
+      leer[clave] = () => marcas.filter(m => m.checked).map(m => m.value);
+    } else if (tipo === 'imagen' || tipo === 'audio') {
+      let url = valor || '';
+      const vista = nodo('span');
+      const pintar = () => vista.replaceChildren(...(!url ? [] : [tipo === 'imagen' ? nodo('img', { src: url, className: 'vista', alt: '' }) : 'Archivo cargado ✓ ', boton('Quitar', () => { url = ''; entrada.value = ''; pintar(); })]));
+      const entrada = nodo('input', { type: 'file', accept: tipo === 'imagen' ? 'image/png,image/jpeg,image/webp,image/gif' : 'audio/mpeg' });
+      pintar();
+      form.append(nodo('label', {}, titulo, entrada), vista);
+      leer[clave] = async () => entrada.files[0] ? (url = await API.subir(await reducir(entrada.files[0]))) : url;
+    } else {
+      const c = tipo === 'largo' || tipo === 'lineas' ? nodo('textarea', { rows: 4 })
+        : tipo === 'opciones' ? nodo('select', {}, ...opciones.map(([v, t]) => nodo('option', { value: v }, t)))
+        : nodo('input', { type: tipo === 'fecha' ? 'date' : 'text' });
+      c.name = clave;
+      if (valor !== undefined) c.value = Array.isArray(valor) ? valor.join('\n') : valor;
+      else if (tipo === 'fecha') c.value = hoyLocal();
+      form.append(nodo('label', {}, titulo, c));
+      leer[clave] = () => tipo === 'lineas' ? c.value.split('\n').map(x => x.trim()).filter(Boolean) : c.value.trim();
+    }
+  }
+  const estado = nodo('output'), fila = nodo('div', { className: 'fila' });
+  for (const [texto, extra] of botones) fila.append(boton(texto, async () => {
+    fila.querySelectorAll('button').forEach(b => b.disabled = true);
+    estado.textContent = 'Guardando…';
+    try {
+      const nuevos = {};
+      for (const k in leer) nuevos[k] = await leer[k]();
+      await alGuardar(nuevos, extra);
+      estado.textContent = 'Guardado ✓';
+    } catch (e) { estado.textContent = e.message; }
+    fila.querySelectorAll('button').forEach(b => b.disabled = false);
+  }));
+  form.onsubmit = e => e.preventDefault();
+  form.append(fila, estado);
+  return form;
+}
+
+// Guarda sin pisar lo que la otra administradora haya cambiado mientras tanto
+async function guardar(fila, cambios) {
+  if (!fila.actualizado) return (await API.crear('contenido', { ...fila, ...cambios }))[0];
+  const r = await API.cambiar('contenido', `id=eq.${encodeURIComponent(fila.id)}&actualizado=eq.${encodeURIComponent(fila.actualizado)}`, cambios);
+  if (!r.length) throw new Error('No se guardó: este contenido cambió mientras lo editabas. Copia tu texto y vuelve a abrirlo.');
+  return r[0];
+}
+
+// Borra del almacenamiento los archivos de un contenido eliminado
+async function borrarArchivos(datos) {
+  const carpeta = `${API.base}/storage/v1/object/public/archivos/`;
+  for (const v of Object.values(datos)) {
+    if (typeof v !== 'string' || !v.startsWith(carpeta)) continue;
+    try { await API.pedir('/storage/v1/object/archivos/' + v.slice(carpeta.length), { metodo: 'DELETE' }); } catch {}
+  }
+}
+
+// Refresca la web pública después de un cambio
+async function refrescar() { await cargar(); pintarMarco(); }
+
+function crearPanel() {
+  const panel = nodo('div', { className: 'pagina panel' });
+  const marco = (titulo, ...hijos) => {
+    const c = el(caja(titulo, ''));
+    c.querySelector('.cuerpo').append(...hijos);
+    return c;
+  };
+
+  if (!API.activa) {
+    panel.append(marco('Admin Panel', nodo('p', {}, 'Falta conectar la base de datos.'),
+      nodo('p', { className: 'nota' }, 'Sigan la guía CONFIGURAR.md y pongan sus datos en js/config.js.')));
+    return panel;
+  }
+
+  function entrar() {
+    const correo = nodo('input', { type: 'email', required: true, autocomplete: 'username' });
+    const clave = nodo('input', { type: 'password', required: true, autocomplete: 'current-password' });
+    const estado = nodo('output');
+    const form = nodo('form', {}, nodo('label', {}, 'Correo', correo), nodo('label', {}, 'Contraseña', clave), nodo('button', { className: 'btn' }, 'Entrar ♡'), estado);
+    form.onsubmit = async e => {
+      e.preventDefault(); estado.textContent = 'Entrando…';
+      try { await API.entrar(correo.value, clave.value); abrir(); }
+      catch (err) { estado.textContent = /invalid/i.test(err.message) ? 'Correo o contraseña incorrectos.' : err.message; }
+    };
+    panel.replaceChildren(marco('Iniciar sesión', form));
+  }
+
+  function abrir(pestana = 'post') {
+    const contenido = nodo('div');
+    const menu = [...Object.entries(TIPOS).map(([id, t]) => [id, t.nombre]), ['perfiles', 'Perfiles'], ['ajustes', 'Personalizar'],
+      ['mensajes', 'Mensajes'], ['historial', 'Historial'], ['respaldo', 'Respaldo']];
+    const barra = nodo('div', { className: 'fila' }, ...menu.map(([id, n]) => {
+      const b = boton(n, () => abrir(id));
+      b.setAttribute('aria-pressed', id === pestana);
+      return b;
+    }));
+    panel.replaceChildren(marco('Admin Panel',
+      nodo('p', {}, 'Conectada como ', nodo('b', {}, API.sesion.nombre), ' ', boton('Cerrar sesión', async () => { await API.salir(); entrar(); })),
+      barra, contenido));
+    const vista = TIPOS[pestana] ? () => listado(contenido, pestana) : { perfiles, ajustes, mensajes, historial, respaldo }[pestana].bind(null, contenido);
+    contenido.textContent = 'Cargando…';
+    vista().catch(e => { contenido.textContent = e.message; if (!API.sesion) entrar(); });
+  }
+
+  async function listado(donde, tipo) {
+    const t = TIPOS[tipo];
+    const filas = await API.filas('contenido', `select=*&tipo=eq.${tipo}&order=creado.desc`);
+    const editar = fila => {
+      const nueva = fila || { tipo, id: crypto.randomUUID(), datos: {}, publicado: true };
+      const botones = t.borrador ? [['Publicar', true], ['Guardar borrador', false]] : [['Guardar', true]];
+      donde.replaceChildren(boton('← Volver', () => abrir(tipo)), formulario(t.campos, nueva.datos, async (datos, publicado) => {
+        if (tipo === 'post' && !datos.titulo) throw new Error('Falta el título.');
+        if (tipo === 'foto' && !datos.img) throw new Error('Falta elegir la foto.');
+        await guardar(nueva, { datos, publicado });
+        await refrescar(); abrir(tipo);
+      }, botones));
+    };
+    donde.replaceChildren(boton('+ Nuevo', () => editar()), ...filas.map(f => nodo('div', { className: 'item' },
+      nodo('span', {}, `${f.datos.titulo || f.datos.nombre || 'Sin título'}${f.publicado ? '' : ' (borrador)'}`),
+      boton('Editar', () => editar(f)),
+      boton('Eliminar', async () => {
+        if (!await confirmar('¿Eliminar? No se puede deshacer.')) return;
+        await API.borrar('contenido', `id=eq.${encodeURIComponent(f.id)}`);
+        await borrarArchivos(f.datos);
+        await refrescar(); abrir(tipo);
+      }, 'peligro'))));
+    if (!filas.length) donde.append(nodo('p', {}, 'Todavía no hay nada aquí.'));
+  }
+
+  async function unico(donde, id, tipo, campos, titulo) {
+    const fila = (await API.filas('contenido', `select=*&id=eq.${id}`))[0] || { id, tipo, datos: {} };
+    let actual = fila;
+    donde.append(nodo('h3', {}, titulo), formulario(campos, actual.datos, async datos => {
+      actual = await guardar(actual, { datos: { ...datos, nombre: titulo }, publicado: true });
+      await refrescar();
+    }, [['Guardar', true]]));
+  }
+  async function perfiles(donde) {
+    donde.replaceChildren();
+    await unico(donde, 'perfil-mizu', 'perfil', PERFIL, 'Mizu');
+    await unico(donde, 'perfil-tatay', 'perfil', PERFIL, 'Tatay');
+  }
+  async function ajustes(donde) { donde.replaceChildren(); await unico(donde, 'ajustes', 'ajustes', AJUSTES, 'Personalización'); }
+
+  async function mensajes(donde) {
+    const filas = await API.filas('mensajes', 'select=*&order=aprobado.asc,creado.desc');
+    donde.replaceChildren(...filas.map(m => nodo('div', { className: 'item' },
+      nodo('span', {}, nodo('b', {}, m.quien), ` (${m.tipo}${m.aprobado ? '' : ', pendiente'}): ${m.texto}`),
+      ...(m.aprobado ? [] : [boton('Aprobar', async () => { await API.cambiar('mensajes', `id=eq.${m.id}`, { aprobado: true }); await refrescar(); abrir('mensajes'); })]),
+      boton('Borrar', async () => {
+        if (!await confirmar('¿Borrar este mensaje?')) return;
+        await API.borrar('mensajes', `id=eq.${m.id}`); await refrescar(); abrir('mensajes');
+      }, 'peligro'))));
+    if (!filas.length) donde.textContent = 'No hay mensajes.';
+  }
+
+  async function historial(donde) {
+    const filas = await API.filas('historial', 'select=*&order=id.desc&limit=50');
+    donde.replaceChildren(...filas.map(h => nodo('div', { className: 'item' },
+      nodo('span', {}, `${new Date(h.creado).toLocaleString('es-MX')} · ${h.quien} ${h.accion} ${h.tipo}: ${h.titulo ?? ''}`))));
+    if (!filas.length) donde.textContent = 'Todavía no hay cambios.';
+  }
+
+  // Pide todas las filas en tandas, para que el respaldo no quede cortado
+  async function todas(tabla) {
+    const junto = [];
+    for (;;) {
+      const tanda = await API.filas(tabla, `select=*&order=creado.asc,id.asc&limit=500&offset=${junto.length}`);
+      junto.push(...tanda);
+      if (tanda.length < 500) return junto;
+    }
+  }
+  async function respaldo(donde) {
+    const estado = nodo('output');
+    const archivo = nodo('input', { type: 'file', accept: '.json' });
+    donde.replaceChildren(
+      nodo('p', {}, 'Descarga textos, ajustes y mensajes. Las imágenes y MP3 no van dentro: guarden también sus originales.'),
+      boton('Descargar respaldo', async () => {
+        try {
+          const copia = { version: 1, contenido: await todas('contenido'), mensajes: await todas('mensajes') };
+          const url = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' }));
+          nodo('a', { href: url, download: `cloudroom-respaldo-${hoyLocal()}.json` }).click();
+          URL.revokeObjectURL(url);
+          estado.textContent = 'Respaldo descargado ✓';
+        } catch (e) { estado.textContent = e.message; }
+      }),
+      nodo('label', {}, 'Restaurar desde un respaldo', archivo),
+      boton('Restaurar', async () => {
+        try {
+          const copia = JSON.parse(await archivo.files[0].text());
+          if (copia.version !== 1) throw new Error('Ese archivo no es un respaldo válido.');
+          if (!await confirmar('Lo del archivo reemplazará lo que tenga el mismo identificador. ¿Continuar?')) return;
+          estado.textContent = 'Restaurando…';
+          for (const [tabla, filas] of [['contenido', copia.contenido], ['mensajes', copia.mensajes]]) {
+            if (filas.length) await API.pedir(`/rest/v1/${tabla}?on_conflict=id`, { metodo: 'POST', cuerpo: filas, cabeceras: { Prefer: 'resolution=merge-duplicates' } });
+          }
+          await refrescar(); estado.textContent = 'Restaurado ✓';
+        } catch (e) { estado.textContent = e.message; }
+      }, 'peligro'), estado);
+  }
+
+  API.sesion?.nombre ? abrir() : entrar();
+  return panel;
+}
+
+function confirmar(pregunta) {
+  return new Promise(ok => {
+    const d = nodo('dialog', { id: 'confirmar' });
+    const cerrar = v => { d.close(); d.remove(); ok(v); };
+    d.append(nodo('p', {}, pregunta), boton('Sí', () => cerrar(true), 'peligro'), ' ', boton('No', () => cerrar(false)));
+    d.oncancel = () => cerrar(false);
+    document.body.append(d); d.showModal();
+  });
+}

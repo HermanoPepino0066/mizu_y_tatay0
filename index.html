@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mizu &amp; Tatay's Cloud Room</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Pixelify+Sans:wght@500;700&display=swap">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script src="js/config.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/datos.js" defer></script>
+  <script src="js/admin.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <div id="sitio" class="marco-sitio">
+    <div class="barra-titulo"><span>mizu_y_tatay.html</span><span class="puntos" aria-hidden="true">● ● ●</span></div>
+    <header class="banner">
+      <p class="kana">くものおへや ☆ ようこそ！</p>
+      <h1>Mizu <i>&amp;</i> Tatay's<br>Cloud Room</h1>
+      <p id="saludo"></p>
+    </header>
+    <nav id="pestanas" aria-label="Secciones"></nav>
+    <main id="vista"></main>
+    <footer>
+      <div id="botones88"></div>
+      <p>© Mizu &amp; Tatay · última actualización: <span id="actualizado"></span></p>
+      <p><span id="visitas-texto">Tus visitas desde este navegador:</span> <b id="visitas">…</b></p>
+      <p class="opciones">
+        <button class="btn" id="sonido" aria-pressed="false">♪ Sonidos: no</button>
+        <button class="btn" id="cursor" aria-pressed="false">✧ Cursor kawaii: no</button>
+      </p>
+    </footer>
+  </div>
+
+  <div id="escritorio" hidden>
+    <div id="iconos"></div>
+    <div id="ventanas"></div>
+    <div id="menu-inicio" hidden></div>
+    <div id="barra-tareas">
+      <button class="btn" id="inicio" aria-expanded="false">✿ Inicio</button>
+      <div id="tareas"></div>
+      <span class="reloj"></span>
+    </div>
+  </div>
+
+  <dialog id="aviso">
+    <div class="barra-titulo"><span id="aviso-titulo"></span></div>
+    <div id="aviso-texto"></div>
+    <form method="dialog"><button class="btn">OK ♡</button></form>
+  </dialog>
+</body>
+</html>
