@@ -179,6 +179,15 @@ body.con-boton #sitio footer { padding-bottom: 70px; }
 .rincon-item:last-of-type { border-bottom: 0; }
 .rincon-item h3 { margin: 2px 0 4px; }
 .rincon-item img { display: block; max-width: 100%; margin: 4px auto; }
+.video { display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; height: auto; margin: 6px auto; border: 3px solid var(--lavanda); background: #000; }
+.adjunta, .rincon-item img, .item img.mini { cursor: zoom-in; }
+.adjunta.mini { max-height: 180px; margin: 4px 0; }
+.comentario { margin: 8px 0; overflow-wrap: anywhere; }
+.item img.mini { max-width: 90px; max-height: 90px; }
+.con-imagen { display: grid; gap: 4px; min-width: 0; }
+.con-imagen input { max-width: 100%; }
+#aviso.visor { width: min(96vw, 900px); max-height: 94vh; }
+#aviso.visor .grande img { max-width: 100%; max-height: 72vh; width: auto; height: auto; }
 </style>
 </head>
 <body>
@@ -278,8 +287,8 @@ const API = (() => {
   const borrar = (tabla, filtro) => pedir(`/rest/v1/${tabla}?${filtro}`, { metodo: 'DELETE', cabeceras: devolver });
 
   async function subir(archivo) {
-    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav' }[archivo.type];
-    if (!ext) throw new Error('Solo se aceptan imágenes PNG, JPG, WEBP o GIF, y audios MP3, M4A, OGG o WAV.');
+    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' }[archivo.type];
+    if (!ext) throw new Error('Solo se aceptan imágenes PNG, JPG, WEBP o GIF, audios MP3, M4A, OGG o WAV, y videos MP4, WEBM o MOV.');
     if (archivo.size > 50 * 1024 * 1024) throw new Error('El archivo pesa más de 50 MB.');
     // Algunos equipos nombran distinto el mismo formato
     const tipo = { m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav' }[ext] || archivo.type;
@@ -288,7 +297,14 @@ const API = (() => {
     return `${base}/storage/v1/object/public/archivos/${nombre}`;
   }
 
-  return { activa, base, entrar, salir, filas, crear, cambiar, borrar, subir, pedir, get sesion() { return sesion; } };
+  // Imagen de un visitante (sin sesión): carpeta aparte, con límites puestos en la base
+  async function subirVisita(archivo) {
+    const nombre = `${crypto.randomUUID()}.${{ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }[archivo.type]}`;
+    await pedir(`/storage/v1/object/visitas/${nombre}`, { metodo: 'POST', publico: true, cuerpo: archivo, cabeceras: { 'Content-Type': archivo.type } });
+    return `${base}/storage/v1/object/public/visitas/${nombre}`;
+  }
+
+  return { activa, base, subirVisita, entrar, salir, filas, crear, cambiar, borrar, subir, pedir, get sesion() { return sesion; } };
 })();
 </script>
 <script>
@@ -375,10 +391,10 @@ const TIPOS = {
   post: { nombre: 'Publicaciones', borrador: true, campos: [
     ['titulo', 'Título', 'texto'], ['texto', 'Texto', 'largo'], ['fecha', 'Fecha', 'fecha'],
     ['autor', 'Firma', 'opciones', () => [['mizu', DATOS.perfiles.mizu.nombre], ['tatay', DATOS.perfiles.tatay.nombre], ['ambas', 'Las dos']]],
-    ['categoria', 'Categoría (elige o escribe una nueva)', 'sugerencias', () => DATOS.categorias.post], ['imagen', 'Imagen', 'imagen']] },
+    ['categoria', 'Categoría (elige o escribe una nueva)', 'sugerencias', () => DATOS.categorias.post], ['imagen', 'Imagen', 'imagen'], ['youtube', 'Video de YouTube (peguen el enlace)', 'texto'], ['video', 'O suban un video MP4 (máx. 50 MB)', 'video']] },
   rincon: { nombre: 'Rincón', campos: [['titulo', 'Título', 'texto'],
     ['categoria', 'Categoría (elige o escribe una nueva)', 'sugerencias', () => DATOS.categorias.rincon],
-    ['texto', 'Texto', 'largo'], ['imagen', 'Imagen o GIF', 'imagen']] },
+    ['texto', 'Texto', 'largo'], ['imagen', 'Imagen o GIF', 'imagen'], ['youtube', 'Video de YouTube (peguen el enlace)', 'texto'], ['video', 'O suban un video MP4 (máx. 50 MB)', 'video']] },
   foto: { nombre: 'Galería', campos: [['img', 'Foto', 'imagen'], ['nombre', 'Título', 'texto'], ['album', 'Álbum', 'texto'], ['descripcion', 'Descripción', 'largo']] },
   favorito: { nombre: 'Favoritos', campos: [['nombre', 'Nombre', 'texto'],
     ['categoria', 'Categoría', 'opciones', () => DATOS.categorias.favorito.map(x => [x, x])]] },
@@ -417,11 +433,11 @@ function formulario(campos, datos, alGuardar, botones) {
   for (const [clave, titulo, tipo, extra] of campos) {
     const valor = datos[clave];
     const opciones = typeof extra === 'function' ? extra() : extra;
-    if (tipo === 'imagen' || tipo === 'audio') {
+    if (['imagen', 'audio', 'video'].includes(tipo)) {
       let url = valor || '';
       const vista = nodo('span');
       const pintar = () => vista.replaceChildren(...(!url ? [] : [tipo === 'imagen' ? nodo('img', { src: url, className: 'vista', alt: '' }) : 'Archivo cargado ✓ ', boton('Quitar', () => { url = ''; entrada.value = ''; pintar(); })]));
-      const entrada = nodo('input', { type: 'file', accept: tipo === 'imagen' ? 'image/png,image/jpeg,image/webp,image/gif' : 'audio/*,.mp3,.m4a,.ogg,.wav' });
+      const entrada = nodo('input', { type: 'file', accept: tipo === 'imagen' ? 'image/png,image/jpeg,image/webp,image/gif' : tipo === 'video' ? 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov' : 'audio/*,.mp3,.m4a,.ogg,.wav' });
       pintar();
       form.append(nodo('label', {}, titulo, entrada), vista);
       leer[clave] = async () => entrada.files[0] ? (url = await API.subir(await reducir(entrada.files[0]))) : url;
@@ -447,6 +463,7 @@ function formulario(campos, datos, alGuardar, botones) {
     try {
       const nuevos = {};
       for (const k in leer) nuevos[k] = await leer[k]();
+      if (nuevos.youtube && !idYoutube(nuevos.youtube)) throw new Error('Ese enlace de YouTube no se reconoce. Cópienlo desde el botón Compartir del video.');
       await alGuardar(nuevos, extra);
       estado.textContent = 'Guardado ✓';
     } catch (e) { estado.textContent = e.message; avisar('No se guardó', limpiar(String(e.message))); }
@@ -467,10 +484,12 @@ async function guardar(fila, cambios) {
 
 // Borra del almacenamiento los archivos de un contenido eliminado
 async function borrarArchivos(datos) {
-  const carpeta = `${API.base}/storage/v1/object/public/archivos/`;
-  for (const v of Object.values(datos)) {
-    if (typeof v !== 'string' || !v.startsWith(carpeta)) continue;
-    try { await API.pedir('/storage/v1/object/archivos/' + v.slice(carpeta.length), { metodo: 'DELETE' }); } catch {}
+  for (const cubo of ['archivos', 'visitas']) {
+    const carpeta = `${API.base}/storage/v1/object/public/${cubo}/`;
+    for (const v of Object.values(datos)) {
+      if (typeof v !== 'string' || !v.startsWith(carpeta)) continue;
+      try { await API.pedir(`/storage/v1/object/${cubo}/` + v.slice(carpeta.length), { metodo: 'DELETE' }); } catch {}
+    }
   }
 }
 
@@ -582,8 +601,10 @@ function crearPanel(inicial, { solo = false, quien } = {}) {
       }),
       boton('Eliminar', async () => {
         if (!await confirmar('¿Eliminar? No se puede deshacer.')) return;
+        const comentarios = await API.filas('mensajes', `select=*&post_id=eq.${encodeURIComponent(f.id)}`);
         await API.borrar('contenido', `id=eq.${encodeURIComponent(f.id)}`);
         await borrarArchivos(f.datos);
+        for (const m of comentarios) await borrarArchivos(m);
         await refrescar(); abrir(tipo);
       }, 'peligro'))));
     if (!filas.length) donde.append(nodo('p', {}, 'Todavía no hay nada aquí.'));
@@ -687,10 +708,11 @@ function crearPanel(inicial, { solo = false, quien } = {}) {
     const filas = await API.filas('mensajes', 'select=*&order=aprobado.asc,creado.desc');
     donde.replaceChildren(...filas.map(m => nodo('div', { className: 'item' },
       nodo('span', {}, nodo('b', {}, m.quien), ` (${m.tipo}${m.aprobado ? '' : ', pendiente'}): ${m.texto}`),
+      ...(m.imagen?.startsWith(`${API.base}/storage/v1/object/public/visitas/`) ? [nodo('img', { src: m.imagen, className: 'mini', alt: 'Imagen enviada' })] : []),
       boton(m.aprobado ? 'Quitar de la página' : 'Aprobar', async () => { await API.cambiar('mensajes', `id=eq.${m.id}`, { aprobado: !m.aprobado }); await refrescar(); abrir('mensajes'); }),
       boton('Borrar', async () => {
         if (!await confirmar('¿Borrar este mensaje?')) return;
-        await API.borrar('mensajes', `id=eq.${m.id}`); await refrescar(); abrir('mensajes');
+        await API.borrar('mensajes', `id=eq.${m.id}`); await borrarArchivos(m); await refrescar(); abrir('mensajes');
       }, 'peligro'))));
     if (!filas.length) donde.textContent = 'No hay mensajes.';
   }
@@ -996,15 +1018,54 @@ function perfil(id, largo = false) {
     <p class="texto">${p.bio}</p><p><b>Me gusta:</b> ${p.gustos.join(', ')}</p>
     ${largo ? `<p class="firma">${p.firma}</p>` : `<a class="btn" href="#blog/${id}">Mis entradas</a>`}`, id, largo ? '' : 'perfiles');
 }
+// Videos: de un enlace de YouTube o de un archivo subido
+function idYoutube(enlace = '') {
+  return String(enlace).match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/|embed\/))([\w-]{11})(?![\w-])/)?.[1] || '';
+}
+function videos(c) {
+  const id = idYoutube(c.crudo?.youtube), archivo = segura(c.crudo?.video);
+  return (id ? `<iframe class="video" src="https://www.youtube-nocookie.com/embed/${id}" title="Video de YouTube" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>` : '') +
+    (archivo ? `<video class="video" src="${archivo}" controls preload="metadata" playsinline></video>` : '');
+}
+
 function entrada(p) {
   const formulario = API.activa ? `<form class="enviar" data-tipo="comentario" data-post="${p.id}">${camposMensaje}</form>` : '';
   return `<article class="post ${p.autor}"><h3>${p.titulo}</h3>
     <p class="meta">${String(p.fecha).split('-').reverse().join('/')} · ${autor(p.autor)} · #${p.categoria}</p>
-    ${p.imagen ? `<img class="adjunta" src="${p.imagen}" alt="">` : ''}<p class="texto">${p.texto}</p>
-    <details><summary>Comentarios (${p.comentarios.length})</summary>${p.comentarios.map(c => `<p><b>${c.quien}:</b> ${c.texto}</p>`).join('') || '<p>Sin comentarios todavía.</p>'}${formulario}</details></article>`;
+    ${p.imagen ? `<img class="adjunta" src="${p.imagen}" alt="">` : ''}${videos(p)}<p class="texto">${p.texto}</p>
+    <details><summary>Comentarios (${p.comentarios.length})</summary>${p.comentarios.map(c => `<div class="comentario"><b>${c.quien}:</b> ${c.texto}${imagenVisita(c)}</div>`).join('') || '<p>Sin comentarios todavía.</p>'}${formulario}</details></article>`;
 }
+// Solo se muestran imágenes guardadas en la carpeta de visitas de esta página
+function imagenVisita(m) {
+  const url = segura(m.imagen);
+  return url.startsWith(`${API.base}/storage/v1/object/public/visitas/`) ? `<img class="adjunta mini" src="${url}" alt="Imagen de ${m.quien}" loading="lazy">` : '';
+}
+// Las fotos se vuelven a dibujar para hacerlas ligeras y quitarles datos ocultos (como la ubicación)
+async function prepararImagen(archivo) {
+  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(archivo.type)) throw new Error('Solo se aceptan imágenes PNG, JPG, WEBP o GIF.');
+  if (archivo.type !== 'image/gif') {
+    const img = await createImageBitmap(archivo);
+    const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.round(img.width * k); lienzo.height = Math.round(img.height * k);
+    lienzo.getContext('2d').drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    archivo = await new Promise(ok => lienzo.toBlob(ok, 'image/webp', 0.85));
+  }
+  if (archivo.size > 3 * 1024 * 1024) throw new Error('La imagen o GIF pesa más de 3 MB.');
+  return archivo;
+}
+// Tocar una imagen la abre en grande
+document.addEventListener('click', e => {
+  const img = e.target.closest('img.adjunta, .rincon-item img, .item img.mini');
+  if (!img) return;
+  avisar('Imagen', `<div class="grande"><img src="${img.src.replace(/"/g, '%22')}" alt=""></div><p><a href="${img.src.replace(/"/g, '%22')}" target="_blank" rel="noopener">Ver a tamaño completo</a></p>`);
+  $('#aviso').classList.add('visor');
+});
+document.addEventListener('close', e => { if (e.target.id === 'aviso') e.target.classList.remove('visor'); }, true);
+
 const camposMensaje = `<input name="quien" maxlength="40" placeholder="Tu nombre" aria-label="Tu nombre" required>
-  <textarea name="texto" maxlength="500" rows="2" placeholder="Tu mensaje" aria-label="Tu mensaje" required></textarea>
+  <textarea name="texto" maxlength="500" rows="2" placeholder="Tu mensaje" aria-label="Tu mensaje"></textarea>
+  <label class="con-imagen">Imagen o GIF (opcional, máx. 3 MB)<input type="file" name="imagen" accept="image/png,image/jpeg,image/webp,image/gif"></label>
   <button class="btn">Enviar ♡</button><output></output>`;
 function miniaturas(fotos = DATOS.galeria) {
   if (!fotos.length) return '<p>Todavía no hay fotos.</p>';
@@ -1013,6 +1074,7 @@ function miniaturas(fotos = DATOS.galeria) {
 function activarFotos(base) {
   $$('.foto', base).forEach(b => b.onclick = () => {
     const f = DATOS.galeria[b.dataset.i];
+    $('#aviso').classList.add('visor');
     avisar('Foto', `<div class="grande">${f.img ? `<img src="${f.img}" alt="">` : pixel(f.icono, 180)}</div><p><b>${f.nombre}</b></p><p>${f.descripcion || ''}</p>`);
     $('#aviso-titulo').innerHTML = f.nombre;
   });
@@ -1096,7 +1158,7 @@ const SECCIONES = {
   } },
   favourites: { titulo: 'Favourites', icono: 'estrella', crear: () => el(`<div class="pagina dos">${Object.entries(DATOS.favoritos).map(([t, i]) => caja(t, lista(i))).join('')}</div>`) },
   guestbook: { titulo: 'Guestbook', icono: 'mono', crear: () => el(`<div class="pagina">${caja(titulo('guestbook'),
-    (DATOS.guestbook.map(m => `<article class="post"><b>${m.quien}</b><p class="texto">${m.texto}</p></article>`).join('') || '<p>Todavía no hay mensajes.</p>') +
+    (DATOS.guestbook.map(m => `<article class="post"><b>${m.quien}</b><p class="texto">${m.texto}</p>${imagenVisita(m)}</article>`).join('') || '<p>Todavía no hay mensajes.</p>') +
     (API.activa ? `<form class="enviar" data-tipo="guestbook">${camposMensaje}</form><p class="nota">Los mensajes aparecen cuando Mizu o Tatay los aprueban.</p>`
                 : '<p class="nota">Para recibir mensajes reales falta conectar la base de datos (ver CONFIGURAR.md).</p>'))}</div>`) },
   music: { titulo: 'Music', icono: 'nota', crear() {
@@ -1119,7 +1181,7 @@ const SECCIONES = {
 // Nombre de una sección (se puede cambiar desde el panel)
 const rincon = (clase = '') => caja(CAJAS.rincon, DATOS.rincon.map(r => `<article class="rincon-item">
   ${r.categoria ? `<small>✿ ${r.categoria}</small>` : ''}${r.titulo ? `<h3>${r.titulo}</h3>` : ''}
-  ${r.imagen ? `<img src="${r.imagen}" alt="${r.titulo || ''}">` : ''}${r.texto ? `<p class="texto">${r.texto}</p>` : ''}</article>`).join('')
+  ${r.imagen ? `<img src="${r.imagen}" alt="${r.titulo || ''}">` : ''}${videos(r)}${r.texto ? `<p class="texto">${r.texto}</p>` : ''}</article>`).join('')
   || '<p>Pronto habrá cositas sobre nosotras ♡</p>', clase, 'rincon');
 const titulo = id => DATOS.nombres[id] || SECCIONES[id].titulo;
 // Botones ✎ para las administradoras: cada uno abre la parte del panel que edita ese cuadro
@@ -1324,8 +1386,15 @@ document.addEventListener('submit', async e => {
   const aviso = $('output', f), boton = $('button', f);
   boton.disabled = true; aviso.textContent = 'Enviando…';
   try {
-    await API.pedir('/rest/v1/mensajes', { metodo: 'POST', publico: true, cuerpo: {
-      tipo: f.dataset.tipo, post_id: f.dataset.post || null, quien: f.elements.quien.value.trim(), texto: f.elements.texto.value.trim() } });
+    const fila = { tipo: f.dataset.tipo, post_id: f.dataset.post || null, quien: f.elements.quien.value.trim(), texto: f.elements.texto.value.trim() };
+    let archivo = f.elements.imagen.files[0];
+    if (!fila.texto && !archivo) { aviso.textContent = 'Escribe un mensaje o elige una imagen.'; boton.disabled = false; return; }
+    if (archivo) {
+      try { archivo = await prepararImagen(archivo); }
+      catch (error) { aviso.textContent = error.message; boton.disabled = false; return; }
+      fila.imagen = await API.subirVisita(archivo);
+    }
+    await API.pedir('/rest/v1/mensajes', { metodo: 'POST', publico: true, cuerpo: fila });
     f.reset(); aviso.textContent = '¡Enviado! Aparecerá cuando lo aprueben ♡';
   } catch { aviso.textContent = 'No se pudo enviar. Inténtalo más tarde.'; }
   boton.disabled = false;
