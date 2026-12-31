@@ -156,7 +156,7 @@ const SECCIONES = {
     const v = el(`<div class="portal">
       <div class="col izq">${perfil('mizu')}</div>
       <div class="col centro">
-        ${caja(CAJAS.hello, `<p class="texto">${DATOS.textos.bienvenida}</p><div class="desfile">${['flor','corazon','gato','estrella','mono'].map(i => pixel(i, 30)).join('')}</div>`, '', 'hello')}
+        ${caja(CAJAS.hello, `<p class="texto">${DATOS.textos.bienvenida}</p><img class="gif-hello" src="${DATOS.bienvenidaImg || 'img/hello.gif'}" alt="" style="display:block;max-width:100%;max-height:260px;margin:8px auto">`, '', 'hello')}
         <div class="blinkies" data-caja="blinkies">${DATOS.textos.blinkies.map(t => `<span>${t}</span>`).join('')}</div>
         ${caja(CAJAS.recientes, DATOS.posts.slice(0, 3).map(entrada).join('') || '<p>Aún no hay entradas.</p>', '', 'recientes')}
         ${caja(CAJAS.galeria, miniaturas(DATOS.galeria.slice(0, 6)) + '<a class="btn" href="#gallery">Ver todo</a>', '', 'galeria')}
@@ -352,6 +352,7 @@ async function cargar() {
     if (a.amistad) DATOS.amistad = a.amistad;
     DATOS.ocultas = a.ocultas || [];
     DATOS.banner = segura(a.crudo.banner);
+    DATOS.bienvenidaImg = segura(a.crudo.bienvenidaImg);
     DATOS.icono = segura(a.crudo.icono);
     DATOS.fondo = segura(a.crudo.fondo);
     DATOS.fondoEscritorio = segura(a.crudo.fondoEscritorio);
