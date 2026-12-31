@@ -6,6 +6,9 @@ const TIPOS = {
     ['titulo', 'Título', 'texto'], ['texto', 'Texto', 'largo'], ['fecha', 'Fecha', 'fecha'],
     ['autor', 'Firma', 'opciones', () => [['mizu', DATOS.perfiles.mizu.nombre], ['tatay', DATOS.perfiles.tatay.nombre], ['ambas', 'Las dos']]],
     ['categoria', 'Categoría (elige o escribe una nueva)', 'sugerencias', () => DATOS.categorias.post], ['imagen', 'Imagen', 'imagen']] },
+  rincon: { nombre: 'Rincón', campos: [['titulo', 'Título', 'texto'],
+    ['categoria', 'Categoría (elige o escribe una nueva)', 'sugerencias', () => DATOS.categorias.rincon],
+    ['texto', 'Texto', 'largo'], ['imagen', 'Imagen o GIF', 'imagen']] },
   foto: { nombre: 'Galería', campos: [['img', 'Foto', 'imagen'], ['nombre', 'Título', 'texto'], ['album', 'Álbum', 'texto'], ['descripcion', 'Descripción', 'largo']] },
   favorito: { nombre: 'Favoritos', campos: [['nombre', 'Nombre', 'texto'],
     ['categoria', 'Categoría', 'opciones', () => DATOS.categorias.favorito.map(x => [x, x])]] },
@@ -21,7 +24,7 @@ const AJUSTES = [['bienvenidaImg', 'Imagen o GIF del cuadro HELLO', 'imagen'], [
 const TEXTOS = [['pestana', 'Nombre en la pestaña del navegador', 'texto'], ['titulo', 'Título grande (una línea por renglón)', 'lineas'], ['kana', 'Frase sobre el título', 'texto'], ['barra', 'Nombre en la barra de la ventana', 'texto'],
   ['bienvenida', 'Texto de bienvenida', 'largo'], ['blinkies', 'Blinkies (uno por línea)', 'lineas'], ['botones', 'Botoncitos del pie (uno por línea)', 'lineas'],
   ['pie', 'Firma del pie', 'texto'], ['mascota', 'Nombre de la mascota', 'texto'], ['suertes', 'Frases de la galleta (una por línea)', 'lineas']];
-const CATEGORIAS = [['post', 'Categorías de publicaciones (una por línea)', 'lineas'], ['favorito', 'Categorías de favoritos (una por línea)', 'lineas']];
+const CATEGORIAS = [['rincon', 'Categorías del rincón (una por línea)', 'lineas'], ['post', 'Categorías de publicaciones (una por línea)', 'lineas'], ['favorito', 'Categorías de favoritos (una por línea)', 'lineas']];
 const COLORES_SITIO = [['rosa', 'Rosa', '#ffc4dc'], ['rosa-f', 'Rosa fuerte', '#e8649c'], ['cielo', 'Celeste', '#c5e8ff'], ['menta', 'Menta', '#d3f3df'],
   ['mantequilla', 'Amarillo', '#fff3bd'], ['lavanda', 'Lavanda', '#e2d8ff'], ['crema', 'Crema', '#fffdf4'], ['tinta', 'Letras', '#5c4268']];
 

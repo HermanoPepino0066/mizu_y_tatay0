@@ -154,7 +154,7 @@ function juego() {
 const SECCIONES = {
   home: { titulo: 'Home', icono: 'flor', crear() {
     const v = el(`<div class="portal">
-      <div class="col izq">${perfil('mizu')}</div>
+      <div class="col izq">${perfil('mizu')}${rincon()}</div>
       <div class="col centro">
         ${caja(CAJAS.hello, `<p class="texto">${DATOS.textos.bienvenida}</p><img class="gif-hello" src="${DATOS.bienvenidaImg || 'img/hello.gif'}" alt="" style="display:block;max-width:100%;max-height:260px;margin:8px auto">`, '', 'hello')}
         <div class="blinkies" data-caja="blinkies">${DATOS.textos.blinkies.map(t => `<span>${t}</span>`).join('')}</div>
@@ -188,7 +188,7 @@ const SECCIONES = {
     filtrar(filtro);
     return v;
   } },
-  about: { titulo: 'About us', icono: 'corazon', crear: () => el(`<div class="pagina dos">${perfil('mizu', true)}${perfil('tatay', true)}${caja(CAJAS.amistad, `<p class="texto">${DATOS.amistad}</p>`, 'ancha', 'amistad')}</div>`) },
+  about: { titulo: 'About us', icono: 'corazon', crear: () => el(`<div class="pagina dos">${perfil('mizu', true)}${perfil('tatay', true)}${caja(CAJAS.amistad, `<p class="texto">${DATOS.amistad}</p>`, 'ancha', 'amistad')}${rincon('ancha')}</div>`) },
   gallery: { titulo: 'Gallery', icono: 'carpeta', crear() {
     const albumes = [...new Set(DATOS.galeria.map(f => f.album || 'Álbum compartido'))];
     const v = el(`<div class="pagina">${albumes.map(a => caja(a, miniaturas(DATOS.galeria.filter(f => (f.album || 'Álbum compartido') === a)))).join('') || caja('Álbum compartido', miniaturas([]))}</div>`);
@@ -217,10 +217,14 @@ const SECCIONES = {
 };
 
 // Nombre de una sección (se puede cambiar desde el panel)
+const rincon = (clase = '') => caja(CAJAS.rincon, DATOS.rincon.map(r => `<article class="rincon-item">
+  ${r.categoria ? `<small>✿ ${r.categoria}</small>` : ''}${r.titulo ? `<h3>${r.titulo}</h3>` : ''}
+  ${r.imagen ? `<img src="${r.imagen}" alt="${r.titulo || ''}">` : ''}${r.texto ? `<p class="texto">${r.texto}</p>` : ''}</article>`).join('')
+  || '<p>Pronto habrá cositas sobre nosotras ♡</p>', clase, 'rincon');
 const titulo = id => DATOS.nombres[id] || SECCIONES[id].titulo;
 // Botones ✎ para las administradoras: cada uno abre la parte del panel que edita ese cuadro
 const EDITAR = {
-  hello: 'textos', blinkies: 'textos', mascota: 'textos', suerte: 'textos', perfiles: 'perfiles', recientes: 'post', galeria: 'foto',
+  rincon: 'rincon', hello: 'textos', blinkies: 'textos', mascota: 'textos', suerte: 'textos', perfiles: 'perfiles', recientes: 'post', galeria: 'foto',
   stickers: 'sticker', menu: 'secciones', novedades: 'ajustes', todo: 'ajustes', amistad: 'ajustes', favoritos: 'favorito',
   musica: 'cancion', links: 'enlace'
 };
@@ -336,6 +340,7 @@ async function cargar() {
   Object.assign(DATOS, structuredClone(EJEMPLO), { novedades: [], pendientes: [] });
   DATOS.posts = de('post').map(p => ({ ...p, imagen: segura(p.crudo.imagen), autor: ['mizu', 'tatay'].includes(p.autor) ? p.autor : 'ambas',
     comentarios: msj.filter(m => m.tipo === 'comentario' && m.post_id === p.id) })).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  DATOS.rincon = de('rincon').map(r => ({ ...r, imagen: segura(r.crudo.imagen) }));
   DATOS.galeria = de('foto').map(f => ({ ...f, img: segura(f.crudo.img), color: '#e2d8ff' }));
   DATOS.guestbook = msj.filter(m => m.tipo === 'guestbook').reverse();
   for (const p of de('perfil')) {
@@ -364,7 +369,7 @@ async function cargar() {
     else if (textos[k]) DATOS.textos[k] = textos[k];
   }
   const cat = limpiar(uno('categorias')?.datos || {});
-  for (const k of ['post', 'favorito']) if (cat[k]) DATOS.categorias[k] = cat[k];
+  for (const k of ['post', 'favorito', 'rincon']) if (cat[k]) DATOS.categorias[k] = cat[k];
   const sec = limpiar(uno('secciones')?.datos || {});
   DATOS.nombres = sec.nombres || {};
   DATOS.cajas = sec.cajas || {};
